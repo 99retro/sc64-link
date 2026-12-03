@@ -41,7 +41,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.9.0";
+static const char *FW_VERSION = "0.9.1";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -1274,12 +1274,22 @@ static void api_menu() {
     ok ? send_json("{\"ok\":true}") : fs_fail(error);
 }
 
-// GET: the MQTT settings and whether the broker is connected. POST: enabled=0|1, host, port,
-// user, password (empty keeps the stored one), base, discovery=0|1.
+// GET: the MQTT settings and whether the broker is connected. POST: any of enabled=0|1, host,
+// port, user, password (empty keeps the stored one), base, discovery=0|1; what is left out
+// stays as it is.
 static void api_mqtt() {
     if (web.method() == HTTP_POST) {
-        mqtt_configure(web.arg("enabled") == "1", web.arg("host"), web.arg("port").toInt(), web.arg("user"), web.arg("password"),
-                       web.arg("base"), web.arg("discovery") != "0");
+        MqttSettings s = mqtt_settings();
+        if (web.hasArg("enabled")) s.enabled = web.arg("enabled") == "1";
+        if (web.hasArg("discovery")) s.discovery = web.arg("discovery") == "1";
+        if (web.hasArg("host")) s.host = web.arg("host");
+        if (web.hasArg("port")) s.port = web.arg("port").toInt();
+        if (web.hasArg("user")) s.user = web.arg("user");
+        if (web.hasArg("base")) s.base = web.arg("base");
+        s.host.trim();
+        s.user.trim();
+        s.base.trim();
+        mqtt_configure(s, web.arg("password"));
     }
     send_json(mqtt_json());
 }

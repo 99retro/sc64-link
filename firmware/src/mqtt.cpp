@@ -142,20 +142,21 @@ void mqtt_begin(const String &device_id) {
     connect();
 }
 
-void mqtt_configure(bool on, const String &new_host, uint16_t new_port, const String &new_user, const String &new_password,
-                    const String &new_base, bool new_discovery) {
+MqttSettings mqtt_settings() { return {enabled, discovery, host, user, base, port}; }
+
+void mqtt_configure(const MqttSettings &settings, const String &new_password) {
     if (connected) {                                // leave nothing behind under the old settings
         publish(String(PREFIX) + "/device/sc64link_" + id + "/config", "", true);
         publish(base + "/status", "offline", true);
         delay(200);
     }
-    enabled = on;
-    host = new_host;
-    port = new_port ? new_port : 1883;
-    user = new_user;
-    if (new_password.length() || !new_user.length()) password = new_password;
-    base = new_base.length() ? new_base : String("sc64link");
-    discovery = new_discovery;
+    enabled = settings.enabled;
+    host = settings.host;
+    port = settings.port ? settings.port : 1883;
+    user = settings.user;
+    if (new_password.length() || !user.length()) password = new_password;
+    base = settings.base.length() ? settings.base : String("sc64link");
+    discovery = settings.discovery;
     Preferences prefs;
     prefs.begin("mqtt");
     prefs.putBool("on", enabled);

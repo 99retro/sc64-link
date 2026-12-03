@@ -12,9 +12,15 @@ void mqtt_loop(const String &state);
 // back, only whether there is one.
 String mqtt_json();
 
+struct MqttSettings {
+    bool enabled, discovery;
+    String host, user, base;
+    uint16_t port;
+};
+MqttSettings mqtt_settings();
+
 // New settings; an empty password keeps the one stored. Reconnects.
-void mqtt_configure(bool enabled, const String &host, uint16_t port, const String &user, const String &password,
-                    const String &base, bool discovery);
+void mqtt_configure(const MqttSettings &settings, const String &password);
 
 // A restart was asked for over MQTT (read once).
 bool mqtt_restart_requested();
