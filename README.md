@@ -64,7 +64,9 @@ renamed and deleted, a game's screen opened on the console, the menu restarted. 
 tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
 network from the page, replacing a cover or the background on a real card (the same
 upload path as the rest), the light, the
-installer on the project page writing a board, and leaving a game from the network, whose routine has
+installer on the project page writing a board, the unlock box on a picture 640 pixels wide
+(drawn over Vigilante 8 with the game carrying on, but not yet looked at on the TV), and
+leaving a game from the network, whose routine has
 only run in an emulated CPU so far (`tools/check_leave.py`).
 
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
@@ -271,9 +273,10 @@ on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
   somewhere that is not in the snapshot yet, the frame is dropped and the range added.
 - The box on the TV is drawn by the agent: the Link renders it (badge, three lines of
   text), stores the pixels in cart memory, and the agent copies them into each frame buffer
-  the game puts on screen (`firmware/src/popup.cpp`). 320 pixel wide, 16-bit video modes
-  only, which is nearly every game; while it is up it costs the console about 3 ms per new
-  frame. Its first line can be changed (Achievements tab), and "Show a test on the TV"
+  the game puts on screen (`firmware/src/popup.cpp`). 16-bit video modes 320 or 640
+  pixels wide, which is nearly every game; while it is up it costs the console about 3 ms
+  per new frame (6 ms on 640, where every pixel is drawn twice as wide; on a 640 by 480
+  picture the box is half as tall and sits mid-screen). Its first line can be changed (Achievements tab), and "Show a test on the TV"
   draws one without unlocking anything.
 - Debugging a set: `GET /api/ra/set` returns the achievement definitions as the server
   sent them, and `/api/ra?watch=<address>` (hex, as RetroAchievements writes it) follows

@@ -26,7 +26,10 @@ static const uint32_t MIRROR_BASE = 0x03800000, CB_OVERLAY = 0x800, CB_ROWS = 0x
 // the screen: the agent draws shortly after the vertical interrupt and the beam must not
 // get there first. BOTTOM leaves room for games whose picture is a little shorter. X and
 // WIDTH are multiples of 4 pixels so every row is 8-byte aligned; HEIGHT is the agent's limit.
-static const int SCREEN_WIDTH = 320, X = 40, BOTTOM = 216, WIDTH = 240, HEIGHT = 32, BADGE = 32;
+// A frame buffer 640 pixels wide gets the same box with every pixel twice as wide. Its rows
+// stay where they are: such a buffer has 240 lines or 480, the Link cannot tell which, and
+// line 216 is inside both (on 480 lines the box is half as tall and sits mid-screen).
+static const int SCREEN_WIDTH = 320, X = 40, BOTTOM = 216, WIDTH = 240, HEIGHT = 32, BADGE = 32, MAX_SCALE = 2;
 static const int SLIDE_ROWS = 4;
 static const uint32_t SHOW_MS = 5000, STEP_MS = 40, SETTLE_MS = 50, IMAGE_MAX = 96 * 1024;
 static const uint16_t BACK = 0x0865, GOLD = 0xFE60, WHITE = 0xFFFF, GREY = 0xB5B6;   // RGB565
@@ -137,22 +140,23 @@ static bool cart_do(uint32_t address, const uint8_t *data, uint32_t length) {
     return ok;
 }
 
-static bool select(uint32_t rows) {
+// scale: 1 for a frame buffer 320 pixels wide, 2 for 640.
+static bool select(uint32_t rows, int scale) {
     uint8_t words[8];
     put32(words, rows);
-    put32(words + 4, SCREEN_WIDTH);
+    put32(words + 4, SCREEN_WIDTH * scale);
     return cart_do(MIRROR_BASE + CB_OVERLAY, words, sizeof words);
 }
 
 // Show the top `visible` rows of the box, its lower part still below BOTTOM.
-static bool slide(int visible, int step) {
+static bool slide(int visible, int step, int scale) {
     uint8_t rows[HEIGHT * 8];
     for (int row = 0; row < HEIGHT; row++) {
-        put32(rows + row * 8, row < visible ? ((BOTTOM - visible + row) * SCREEN_WIDTH + X) * 2 : 0xFFFFFFFF);
-        put32(rows + row * 8 + 4, WIDTH * 2 - 1);
+        put32(rows + row * 8, row < visible ? ((BOTTOM - visible + row) * SCREEN_WIDTH + X) * scale * 2 : 0xFFFFFFFF);
+        put32(rows + row * 8 + 4, WIDTH * scale * 2 - 1);
     }
     uint32_t slot = CB_ROWS + (step & 1) * 0x100;
-    return cart_do(MIRROR_BASE + slot, rows, sizeof rows) && select(slot);
+    return cart_do(MIRROR_BASE + slot, rows, sizeof rows) && select(slot, scale);
 }
 
 // ---------------------------------------------------------------- task
@@ -167,7 +171,7 @@ static String ascii(const char *utf8) {
     return out;
 }
 
-static bool render(const Item &item, uint8_t *pixels) {
+static bool render(const Item &item, uint8_t *pixels, int scale) {
     static uint16_t badge[BADGE * BADGE];
     const int TEXT_X = BADGE + 5, CHARS = (WIDTH - TEXT_X - 4) / 6;      // 6 pixels per character
     GFXcanvas16 canvas(WIDTH, HEIGHT);
@@ -193,34 +197,37 @@ static bool render(const Item &item, uint8_t *pixels) {
     const uint16_t *source = canvas.getBuffer();
     for (int i = 0; i < WIDTH * HEIGHT; i++) {
         uint16_t c = source[i], v = (c & 0xFFC0) | ((c & 0x1F) << 1) | 1;
-        pixels[i * 2] = v >> 8;
-        pixels[i * 2 + 1] = v;
+        for (int copy = 0; copy < scale; copy++) {
+            *pixels++ = v >> 8;
+            *pixels++ = v;
+        }
     }
     return true;
 }
 
 static void popup_task(void *) {
-    const uint32_t PIXELS = WIDTH * HEIGHT * 2;
-    uint8_t *pixels = (uint8_t *)ps_malloc(PIXELS);
+    uint8_t *pixels = (uint8_t *)ps_malloc(WIDTH * HEIGHT * 2 * MAX_SCALE);
     static Item item;
     for (;;) {
         xQueueReceive(queue, &item, portMAX_DELAY);
         cancelled = false;
-        if (!item.draws || (item.vi_status & 3) != 2 || item.vi_width != (uint32_t)SCREEN_WIDTH) {
+        int scale = item.vi_width / SCREEN_WIDTH;
+        if (!item.draws || (item.vi_status & 3) != 2 || item.vi_width % SCREEN_WIDTH || scale < 1 || scale > MAX_SCALE) {
             logf("popup: not drawn (agent %s, video mode %lu pixels wide, type %lu)", item.draws ? "draws" : "cannot draw",
                  (unsigned long)item.vi_width, (unsigned long)(item.vi_status & 3));
             continue;
         }
-        if (!pixels || !render(item, pixels)) {
+        if (!pixels || !render(item, pixels, scale)) {
             logf("popup: out of memory");
             continue;
         }
-        if (cancelled || !cart_do(MIRROR_BASE + CB_PIXELS, pixels, PIXELS)) continue;
+        if (cancelled || !cart_do(MIRROR_BASE + CB_PIXELS, pixels, WIDTH * HEIGHT * 2 * scale)) continue;
+        logf("popup: \"%s\" on a picture %lu pixels wide", item.title, (unsigned long)item.vi_width);
         int step = 0;
-        for (int visible = SLIDE_ROWS; visible <= HEIGHT && !cancelled; visible += SLIDE_ROWS, delay(STEP_MS)) slide(visible, step++);
+        for (int visible = SLIDE_ROWS; visible <= HEIGHT && !cancelled; visible += SLIDE_ROWS, delay(STEP_MS)) slide(visible, step++, scale);
         for (uint32_t waited = 0; waited < SHOW_MS && !cancelled; waited += 50) delay(50);
-        for (int visible = HEIGHT - SLIDE_ROWS; visible > 0 && !cancelled; visible -= SLIDE_ROWS, delay(STEP_MS)) slide(visible, step++);
-        for (int tries = 0; tries < 20 && !select(0); tries++) delay(100);
+        for (int visible = HEIGHT - SLIDE_ROWS; visible > 0 && !cancelled; visible -= SLIDE_ROWS, delay(STEP_MS)) slide(visible, step++, scale);
+        for (int tries = 0; tries < 20 && !select(0, scale); tries++) delay(100);
         delay(SETTLE_MS);
     }
 }
