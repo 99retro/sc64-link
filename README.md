@@ -44,11 +44,13 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
 Checked on a real console: the screens on the TV (captured through the menu), joining a
 network typed with the on-screen keyboard, the wrong-password path, a Mario Kart 64 save
 copied by the Link and identical to the EEPROM contents, two RetroAchievements unlocks in
-Mario Kart 64 with the box on the TV, and reading, writing, renaming and deleting files
-on the SD card through the web API. **Not yet run on a console**: the last menu build
-(revision 4, which fixes a crash when listing an empty folder), the automatic menu
-install, and the web interface's file screens against a real SD card (they were built
-against `tools/dev_server.py --storage`). Other games than Mario Kart 64 are untested.
+Mario Kart 64 with the box on the TV, the Link installing the menu by itself after a power
+cycle, and the web interface on a real SD card: folders (an empty one included), a game's
+sheet with its cover, code and save file, the menu's settings, files read, written,
+renamed and deleted, a game's screen opened on the console, the menu restarted. **Not yet
+tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
+network from the page, replacing a cover or the background on a real card (the same
+upload path as the rest), and games other than Mario Kart 64.
 
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
 about 1.1 MiB/s, the ESP32-S3 host is full-speed only). A 1.8 MiB file uploaded through
