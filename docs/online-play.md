@@ -1,8 +1,8 @@
 # Online play from a real Nintendo 64: what would it take
 
 Asked while building the Link: "can I play Mario Kart 64 online, me on the real console,
-the others on emulators?" Not with what exists, and here is why, so nobody has to
-rediscover it.
+the others on emulators?" Not with what exists. Here is why, what does exist, and what the
+Link could grow into, so nobody has to rediscover it. None of it is in the Link today.
 
 ## How emulator netplay works
 
@@ -24,19 +24,56 @@ machines are deterministic copies of each other and can **stop and wait**.
   Feeding remote players in would need a second device on ports 2-4 pretending to be
   controllers.
 
-## What could work, as separate projects
+## What exists today (looked up in December 2026)
 
-1. **Remote players join your console** (the console is the host). A microcontroller on
-   controller ports 2-4 plays the inputs received from friends; they watch a low-latency
-   video stream of your TV (capture card). No determinism needed, the console is the only
-   machine running the game. Latency is the cost: the others play on a stream.
-2. **Game-specific netcode.** A ROM hack with real networking, the way some homebrew
-   does, using the cartridge's USB port as the link. The Link could carry the packets
-   (its bridge already moves data both ways), but each game needs its own patch.
-3. **The other way round**: play on an emulator with netplay and use the real controller
-   through an adapter. Not what was asked, but it is the only one that exists today.
+- **Emulator netplay** is where people play Nintendo 64 games online. The mupen64plus
+  netplay protocol (gopher64, simple64, RMG, with a public or self-hosted
+  [server](https://github.com/gopher64/gopher64-netplay-server)) exchanges controller
+  inputs per controller poll over UDP, shares saves and timing settings over TCP at the
+  start, and every 600 frames compares the CPU's CP0 registers between players to notice a
+  desync. [RMG-K](https://www.pcgamer.com/software/nintendo-64-emulator-just-implemented-rollback-netcode-for-the-entire-library-it-was-honestly-not-that-hard/)
+  added rollback netcode for the whole library in May 2026, two players only for now.
+  Nintendo Switch Online has Mario Kart 64 online; the PC ports (SpaghettiKart, Mario Kart
+  64 Recompiled) are native programs, not the console.
+- **[N64-NetLib](https://github.com/buu342/N64-NetLib)** is the one project that puts a real
+  console online: a library for homebrew, a UDP protocol with its own reliability, a master
+  server, and a PC program that stays tethered to the flashcart's USB port and carries the
+  packets. Homebrew written for it only (three examples: Hello World, Tic Tac Toe,
+  Realtime); its author is clear that retail games would need their engines rewritten.
+- **Remote players on a real console**: an [Arduino Due](https://blog.arduino.cc/2024/12/13/move-mario-remotely-with-this-online-n64-controller-system/)
+  on a controller port, fed from a web page, with a capture card streaming the picture
+  back. [BlueRetro](https://github.com/darthcloud/BlueRetro) shows an ESP32 can be all
+  four controllers at once. [remote64](https://github.com/bigbass1997/remote64) does the
+  same for testing homebrew on hardware one does not own.
+- **The modem**: Randnet's services have been revived by fans, and
+  [modem support was asked for](https://github.com/Polprzewodnikowy/SummerCart64/discussions/57)
+  on the SummerCart64; its author answered that it means reverse engineering the modem's
+  software first. Nothing to build on yet.
 
-None of these is part of the SC64 Link.
+## What the Link could do, in order of how sure it is to work
+
+1. **Be the N64-NetLib client.** The Link sits where NetLib's PC program sits and already
+   moves UNFLoader packets both ways. It would find servers, fetch the ROM, start it and
+   carry the packets: NetLib homebrew online with no computer attached. Certain to work,
+   moderate work (their UDP reliability layer has to be written again for the ESP32), and
+   little to play with it today.
+2. **Friends as players 2 to 4, through the cartridge.** The agent the menu installs with a
+   game already runs on every exception and already exchanges data with the Link through
+   cart memory. On the interrupt that ends a controller read it can replace what ports 2,
+   3 and 4 answered with what remote players sent, so they show up as plugged-in
+   controllers: nothing on the controller ports, no solder. The remote players need to see
+   the game, which is a capture card and a video call or stream on the host's side, and
+   they play with that stream's delay (fine for Mario Party, rough for a race). Any game
+   the agent supports, and a phone becomes a spare controller in the same room. A real
+   piece of work: a new agent revision that hooks the SI interrupt, an input channel on the
+   Link, a gamepad page.
+3. **The console as a peer in emulator netplay.** The protocol is known and counts
+   controller polls, which a hook on the console could count too. But the emulators also
+   synchronise their CPU timing settings and compare CP0 registers because games read
+   timers and counters; a console cannot be made to match an emulator there, and it cannot
+   wait cheaply for a late packet. It might hold for a game whose logic depends on inputs
+   alone. A long shot, per game, and the first thing the other players would see is the
+   desync warning.
 
 ## Expansion Pak and Controller Pak
 
