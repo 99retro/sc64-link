@@ -40,7 +40,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.8.0";
+static const char *FW_VERSION = "0.8.1";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -524,15 +524,22 @@ static bool handle_menu_text(char *text) {
     } else if (!strncmp(text, "link-ra", 7)) {
         // RetroAchievements from the menu's screen; every request is answered with the state.
         const char *request = text + 7;
-        if (!strncmp(request, "-list ", 6)) return tell_menu("link-ra-items " + ra_menu_items(atoi(request + 6), 10)), menu_seen = millis(), true;
-        if (!strncmp(request, "-enable ", 8)) ra_enable(request[8] == '1');
-        else if (!strcmp(request, "-logout")) ra_logout();
-        else if (!strncmp(request, "-login\t", 7) && (pass = strchr(text + 14, '\t'))) {
-            *pass++ = 0;
-            logf("ra: login requested from the menu");
-            ra_login(text + 14, pass, "");
-        } else if (strcmp(request, "?")) return false;
-        tell_menu("link-ra " + ra_menu_status());
+        if (!strncmp(request, "-list ", 6)) {
+            tell_menu("link-ra-items " + ra_menu_items(atoi(request + 6), 10));
+        } else {
+            if (!strncmp(request, "-enable ", 8)) {
+                ra_enable(request[8] == '1');
+            } else if (!strcmp(request, "-logout")) {
+                ra_logout();
+            } else if (!strncmp(request, "-login\t", 7) && (pass = strchr(text + 14, '\t'))) {
+                *pass++ = 0;
+                logf("ra: login requested from the menu");
+                ra_login(text + 14, pass, "");
+            } else if (strcmp(request, "?")) {
+                return false;
+            }
+            tell_menu("link-ra " + ra_menu_status());
+        }
     } else {
         return false;
     }
