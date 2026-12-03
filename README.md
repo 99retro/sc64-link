@@ -60,14 +60,16 @@ against a broker that asks for a password and against one with TLS, the entities
 Assistant, the password (every route refusing without it, an update over Wi-Fi refused
 without it and accepted with it), the bridge's off switch, and the web interface on a real SD card: folders (an empty one included), a
 game's sheet with its cover, code and save file, the menu's settings, files read, written,
-renamed and deleted, a game's screen opened on the console, the menu restarted. **Not yet
+renamed and deleted, a game opened and started on the console from the page's API, the
+menu restarted, and leaving a game from the network: Mario Kart 64 and Vigilante 8, each
+started and left remotely, the menu back and answering 3 to 6 seconds later (once from the
+API, once from the Home Assistant button over MQTT). **Not yet
 tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
 network from the page, replacing a cover or the background on a real card (the same
 upload path as the rest), the light, the
 installer on the project page writing a board, the unlock box on a picture 640 pixels wide
 (drawn over Vigilante 8 with the game carrying on, but not yet looked at on the TV), and
-leaving a game from the network, whose routine has
-only run in an emulated CPU so far (`tools/check_leave.py`).
+leaving games other than those two.
 
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
 about 1.1 MiB/s, the ESP32-S3 host is full-speed only). A 1.8 MiB file uploaded through
@@ -235,7 +237,9 @@ a few seconds later.
   the cartridge writes them to the SD card as usual.
 - Unlike a real reset, the console's video, sound and graphics chips are not reset, only
   silenced. If a game is caught in a state this does not cope with, the console stays on a
-  black screen and wants its power switch.
+  black screen and wants its power switch. It has worked each time it was tried (Mario
+  Kart 64 and Vigilante 8, a few seconds into each); `tools/check_leave.py` runs the routine
+  in an emulated CPU.
 
 ## Security
 
