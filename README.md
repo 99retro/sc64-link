@@ -5,7 +5,7 @@ An ESP32-S3 on the SummerCart64's USB port that puts the cart on Wi-Fi, in the s
 has to stay attached.
 
 ```
-N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (sc64deployer, Home Assistant, browser)
+N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (browser, MQTT, sc64deployer)
 ```
 
 ![The web interface on a phone and the unlock box on the TV](docs/img/web-home.png)
@@ -35,27 +35,37 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
 - **Web interface**: `http://sc64link.local/` (or the Link's IP address), built to look
   like the menu on the console; light and dark, English and Portuguese, made for a phone
   first. See [Web interface](#web-interface).
-- **Menu updates without pulling the SD card**: the Link keeps an image of the menu and
+- **Back to the menu from the network**: a button in the web interface (and an MQTT
+  command) takes the console out of the running game and back to the cartridge's menu,
+  as its reset button would. See [Leaving a game](#leaving-a-game).
+- **Menu updates without pulling the SD card**: the firmware carries the menu it needs and
   installs it when the console's menu is older.
 - **MQTT**: the Link publishes what the console is doing (game, activity, achievements,
   each unlock) to a broker of yours and takes commands from it, so Node-RED, openHAB, a
   script or Home Assistant can follow along. Home Assistant finds it by itself (MQTT
-  discovery), nothing to install. See [MQTT](#mqtt).
-- **Home Assistant, the other way**: [ha-sc64-link](https://github.com/hudsonbrendon/ha-sc64-link),
-  a native integration with auto-discovery (the Link announces `_sc64link._tcp`), for
-  those without a broker.
+  discovery), nothing to install. Plain or over TLS. See [MQTT](#mqtt).
+- **A password, if you want one**: off by default; once set, the web interface, its API
+  and updates over Wi-Fi ask for it. See [Security](#security).
+- **A light**: the board's RGB LED shows the state (white menu, green game, gold for an
+  achievement, red no cartridge, blue waiting for Wi-Fi setup). Can be turned off.
 - **Updates over Wi-Fi**: `pio run -e ota -t upload`.
 
 Checked on a real console: the screens on the TV (captured through the menu), joining a
 network typed with the on-screen keyboard, the wrong-password path, a Mario Kart 64 save
 copied by the Link and identical to the EEPROM contents, two RetroAchievements unlocks in
-Mario Kart 64 with the box on the TV, the Link installing the menu by itself after a power
-cycle, and the web interface on a real SD card: folders (an empty one included), a game's
-sheet with its cover, code and save file, the menu's settings, files read, written,
+Mario Kart 64 with the box on the TV, a second game followed (Vigilante 8: its set loaded,
+its activity shown; nothing unlocked in it yet), the Link restarting under a running game
+without disturbing it, the Link installing the menu by itself after a power cycle, MQTT
+against a broker that asks for a password and against one with TLS, the entities in Home
+Assistant, the password (every route refusing without it, an update over Wi-Fi refused
+without it and accepted with it), the bridge's off switch, and the web interface on a real SD card: folders (an empty one included), a
+game's sheet with its cover, code and save file, the menu's settings, files read, written,
 renamed and deleted, a game's screen opened on the console, the menu restarted. **Not yet
 tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
 network from the page, replacing a cover or the background on a real card (the same
-upload path as the rest), and games other than Mario Kart 64.
+upload path as the rest), the light, the
+installer on the project page writing a board, and leaving a game from the network, whose routine has
+only run in an emulated CPU so far (`tools/check_leave.py`).
 
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
 about 1.1 MiB/s, the ESP32-S3 host is full-speed only). A 1.8 MiB file uploaded through
@@ -77,8 +87,8 @@ the web interface took 10 s.
   test box, and the achievements with their badges.
 - **Saves**: the copies the Link keeps, and the Controller Pak dumps on the SD card.
 - **Setup**: the menu's settings as switches (its `config.ini`), the background picture of
-  the menu (any picture; converted in the browser), Wi-Fi, MQTT, Home Assistant, menu updates,
-  system information, the log.
+  the menu (any picture; converted in the browser), Wi-Fi, MQTT, the password, menu
+  updates, the light, system information, the log.
 
 The SD card belongs to the console, so files are reached through the menu: file screens
 work while the console is in its menu, not while a game runs.
@@ -89,8 +99,8 @@ The page is packed into the firmware by `firmware/scripts/embed_ui.py`.
 
 ### HTTP API
 
-Everything the page does goes through these, form-encoded where a body is sent. No
-authentication.
+Everything the page does goes through these, form-encoded where a body is sent. Open
+unless a password is set; then HTTP Basic, user `sc64` (`curl -u sc64:PASSWORD ...`).
 
 | Route | What it does |
 |---|---|
@@ -99,49 +109,67 @@ authentication.
 | `POST /api/ra` | `enable=0\|1`, `logout`, `label=`, `user=` with `password=` or `token=`, `popup=text` (test box), `watch=hex` (debug). |
 | `GET /api/fs?path=/dir` | Directory listing. `POST` with `op=rm\|mkdir\|mv` (and `to=`). |
 | `GET /api/fs/file?path=` | A file; `offset=`, `length=` for a part. `POST` (multipart) writes it. |
-| `POST /api/menu?do=` | `restart`, `press&button=`, `launch&path=&start=1`, `install`, `auto&on=0\|1`. |
-| `POST /api/menu/image?revision=N` | Store a menu image on the Link (multipart). |
+| `POST /api/menu?do=` | `restart`, `press&button=`, `launch&path=&start=1`, `install`, `auto&on=0\|1`, `exit` (leave the running game for the menu). |
+| `POST /api/menu/image?revision=N` | Hand the Link a menu image newer than the one it carries (multipart). |
+| `GET /sc64menu.n64` | The menu image the firmware carries. |
 | `GET /api/wifi/scan`, `POST /api/wifi` | Networks in range; join one (`ssid`, `password`). |
 | `GET /api/saves`, `POST` with `rm=` | The Link's save copies; the files are under `/saves/`. |
 | `POST /api/backdrop`, `DELETE` | The picture behind the web interface. |
 | `POST /api/restart` | Restart the Link. |
-| `GET /api/mqtt`, `POST` with `enabled=`, `host=`, `port=`, `user=`, `password=`, `base=`, `discovery=` | MQTT settings and whether the broker is connected. An empty password keeps the stored one; it is never sent back. |
+| `GET /api/mqtt`, `POST` with any of `enabled=`, `host=`, `port=`, `user=`, `password=`, `base=`, `discovery=`, `tls=`, `ca=` | MQTT settings and whether the broker is connected. What is left out stays as it is; an empty password keeps the stored one; neither it nor the certificate is sent back. |
+| `GET /api/system`, `POST` with any of `password=`, `bridge=0\|1`, `led=0\|1` | The password (empty removes it; the Link restarts), the sc64deployer bridge, the light. |
 
 ## MQTT
 
 Off until a broker is set: **Setup > MQTT** in the web interface (address, port, user and
-password if the broker asks for them). Plain MQTT over TCP; no TLS. With the base topic
-left as `sc64link`:
+password if the broker asks for them). Saving a broker turns it on. With the base topic left
+as `sc64link`:
 
 | Topic | What |
 |---|---|
 | `sc64link/status` | `online` / `offline` (last will), retained. |
 | `sc64link/state` | JSON, retained, every 5 s and right after a command. |
 | `sc64link/unlock` | JSON, once per achievement unlocked. |
+| `sc64link/icon`, `sc64link/badge` | Address of the picture of the game being followed and of the last achievement unlocked; retained, published when they change. |
 | `sc64link/set/achievements` | `ON` / `OFF`: evaluate achievements, or leave games untouched. |
 | `sc64link/set/popup` | Any text: drawn in a box over the running game. |
+| `sc64link/set/label` | First line of the box that announces an unlock (33 characters at most). |
+| `sc64link/set/menu` | Anything: leave the running game for the menu. |
 | `sc64link/set/restart` | Anything: restart the Link. |
 
 ```json
-{"version":"0.9.0","cart":true,"console":"MARIOKART64","menu":false,"ip":"192.168.1.50","rssi":-40,
+{"version":"0.10.0","cart":true,"cart_firmware":"2.20.2","console":"MARIOKART64","menu":false,
+ "ip":"192.168.1.50","rssi":-40,"memory":110,"boot":1796300000,"reset":"power on",
  "ra":{"enabled":true,"user":"you","tracking":true,"game":"Mario Kart 64","presence":"Racing in Mushroom Cup",
-       "unlocked":2,"total":72,"points":6,
+       "unlocked":2,"total":72,"points":6,"label":"ACHIEVEMENT UNLOCKED","icon":"https://...",
        "unlock":{"count":1,"title":"...","description":"...","points":3,"badge":"https://...","time":1796300000}}}
 ```
 
-`console` is `menu` while the menu is up, else the title in the ROM header. An unlock:
+`console` is `menu` while the menu is up, else the title in the ROM header; `memory` is the
+Link's free RAM in kB, `boot` when it started (Unix time). An unlock:
 
 ```json
 {"event_type":"unlocked","title":"...","description":"...","points":3,"badge":"https://...","time":1796300000,"game":"Mario Kart 64"}
 ```
 
+**TLS**: the switch under the broker's settings. A broker with a certificate from a public
+authority needs nothing else. For your own authority, paste its certificate (PEM) in the
+field that appears; the broker's certificate has to name the address you typed. Usual port:
+8883.
+
 **Home Assistant**: with discovery on (the default), the Link announces a device under
-`homeassistant/device/sc64link_<id>/config` and its entities show up through the MQTT
-integration: game, activity, achievements unlocked and total, points, last achievement,
-console, Wi-Fi signal, playing, cartridge, an achievements switch, an event per unlock, a
-notify entity that writes on the TV, and buttons for a test box and a restart. Turning
-discovery or MQTT off takes them away again. Checked against Mosquitto 2 and a current
-Home Assistant: the entities, the switch both ways, the event; not yet with a real unlock.
+`homeassistant/device/sc64link_<id>/config` and its 26 entities show up through the MQTT
+integration: game, activity, achievements unlocked, total and remaining, progress, points,
+last achievement, console, pictures of the game and of the last badge, playing, cartridge,
+an achievements switch, the title of the box, an event per unlock, a notify entity that
+writes on the TV, buttons for a test box, for going back to the menu and for a restart,
+and diagnostics (account, cartridge firmware, free memory, running since, last restart
+reason, Wi-Fi signal). Turning discovery or MQTT off takes them away again.
+
+Checked against Mosquitto 2 and a current Home Assistant: the entities, the switch both
+ways, the event (with a message sent by hand), a broker that asks for a password, TLS with
+its own authority accepted and, without it, refused. Not yet seen: an unlock published from
+a real achievement.
 
 ## Hardware
 
@@ -154,11 +182,22 @@ Home Assistant: the entities, the switch both ways, the event; not yet with a re
 
 ## Build and flash
 
+The easy way, from Chrome or Edge on a computer: the
+[installer on the project page](https://hudsonbrendon.github.io/sc64-link/#install) writes
+the firmware through the board's `COM` connector, nothing to install.
+
+From source ([PlatformIO](https://platformio.org/)):
+
 ```sh
 cd firmware
 pio run -t upload --upload-port /dev/cu.usbmodemXXXX   # first time, COM connector
 pio run -e ota -t upload                                # afterwards, over Wi-Fi
+SC64_LINK_PASSWORD=... pio run -e ota -t upload         # the same, with a password set on the Link
 ```
+
+The build fetches rcheevos and the menu image (`scripts/fetch_rcheevos.py`,
+`scripts/fetch_menu.py`). The light is on GPIO 48 (`-D LED_PIN=38` for boards that have it
+there); on the YD-ESP32-S3 it only lights with the `RGB` solder jumper closed.
 
 ## Wi-Fi setup
 
@@ -175,6 +214,40 @@ menu can be driven and looked at from the network, which is how its screens are 
 and saves what the TV shows; `tools/menu_text.py "file-crc /sc64menu.n64"` sends one text
 command. The controller is ignored for 20 s after each remote command, so a held or
 drifting stick cannot fight the remote presses.
+
+## Leaving a game
+
+A cartridge cannot press the console's reset button, so the menu fork's agent does the next
+best thing. When asked (the button on the Home tab, `POST /api/menu?do=exit`, or MQTT), the
+Link writes a short routine into cart memory and flags it; on the next frame the agent
+jumps into it. The routine halts the RSP, lets the RDP run dry, turns sound and picture
+off, masks every interrupt, switches the cartridge back to its bootloader and enters the
+bootloader's IPL3 with the registers the console has after a reset
+(`firmware/n64/leave.S`, after SummerCart64's own `boot.c` and `reboot.S`). The menu is back
+a few seconds later.
+
+- It needs the agent in the game, so the game has to have been started with
+  `ra_mirror_enabled=1` (the RetroAchievements switch of the menu's settings; the Link's
+  own achievements switch can be off) and menu revision 5 or newer.
+- What the game has not saved is lost, as with the button. Saves already written are kept:
+  the cartridge writes them to the SD card as usual.
+- Unlike a real reset, the console's video, sound and graphics chips are not reset, only
+  silenced. If a game is caught in a state this does not cope with, the console stays on a
+  black screen and wants its power switch.
+
+## Security
+
+Nothing asks for a password until one is set in **Setup > Security**. From then on the web
+interface and every API route want HTTP Basic credentials (user `sc64`), and so does an
+update over Wi-Fi. The password is kept in the Link's flash as it is, and HTTP is not
+encrypted: this keeps housemates and other devices on the network out, not someone who can
+listen to the network.
+
+Two doors a password does not close, each with its own switch: the sc64deployer bridge on
+port 9064, whose protocol has no way to ask for one (turn it off in the same section if you
+do not use it), and MQTT, which is as protected as your broker. A forgotten password is
+cleared by flashing the firmware again over the `COM` connector with the flash erased
+(`pio run -t erase`).
 
 ## RetroAchievements
 
@@ -219,17 +292,27 @@ on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
 The logo is the [SummerCart64](https://github.com/Polprzewodnikowy/SummerCart64) logo by Mateusz
 Faderewski (GPL-3.0) with LINK added (`brand/make_logo.py`). The menu is a fork of
 [N64FlashcartMenu](https://github.com/Polprzewodnikowy/N64FlashcartMenu). Achievements are evaluated
-with [rcheevos](https://github.com/RetroAchievements/rcheevos). Not affiliated with Nintendo,
-RetroAchievements or the SummerCart64 project.
+with [rcheevos](https://github.com/RetroAchievements/rcheevos). The routine that leaves a game
+follows the SummerCart64 bootloader. Not affiliated with Nintendo, RetroAchievements or the
+SummerCart64 project.
+
+## Licence
+
+[GPL-3.0](LICENSE). The firmware carries a build of the menu fork and the SummerCart64 logo,
+both GPL-3.0; the menu's source is
+[hudsonbrendon/N64FlashcartMenu, branch `feat/ra-link`](https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link).
+Libraries: rcheevos (MIT), Adafruit GFX (BSD), PNGdec (Apache-2.0), the Arduino core for
+ESP32 (LGPL-2.1).
 
 ## Limits
 
-- No authentication on the bridge, the web interface or OTA: keep it on a trusted LAN.
+- No password until you set one, and none at all on the sc64deployer bridge: see
+  [Security](#security).
 - One bridge client at a time, like `sc64deployer server`.
 - The stock N64FlashcartMenu release build does not listen on USB; the TV screens, the
   achievements and the file screens need [the fork](menu/README.md).
-- A game cannot be left from the network yet: getting back to the menu takes the console's
-  reset button or power switch.
+- Leaving a game from the network needs the agent in that game; without it, getting back to
+  the menu takes the console's reset button or power switch.
 - An Expansion Pak is RAM inside the console; neither the cartridge nor the Link can stand
   in for one. Online play against emulator users is not something this does; see
   [docs/online-play.md](docs/online-play.md) for why.

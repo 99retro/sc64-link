@@ -38,6 +38,14 @@ String ra_menu_items(int first, int count);
 String ra_json();
 String ra_achievements_json();
 
+// Leave the running game for the cartridge's menu, as the console's reset button would. Needs
+// the agent in the game (menu revision 5 or newer). Empty when the request was handed to the
+// agent, else the reason it was not. The menu is up a few seconds later.
+String ra_leave_game();
+
+// Address of the icon of the game being followed, or of the badge of the last unlock.
+String ra_image_url(bool badge);
+
 // How many achievements unlocked since the Link started, and the last one as an event
 // (JSON), for whoever announces them elsewhere (mqtt.cpp).
 uint32_t ra_unlock_count();

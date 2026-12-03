@@ -34,6 +34,7 @@
 
 #include "cart.h"
 #include "json.h"
+#include "leave_stub.h"
 #include "popup.h"
 #include "ra.h"
 #include "rc_client.h"
@@ -53,6 +54,11 @@ static const uint16_t WANTED = 0xFFFF;
 static const uint32_t STATE_BLOCK = 0x30 / BLOCK, STATE_BLOCKS = 2, STATE_BYTES = STATE_BLOCKS * BLOCK;
 static const uint32_t ST_SEQ = 4, ST_VI_STATUS = 0x10, ST_VI_WIDTH = 0x14;
 static const uint32_t CB_REVISION = 0x0C, CB_OVERLAY = 0x800;
+// Agents from revision 3 leave the game when the overlay word has its top bit set: the rest
+// is where in the control block the code to run is (n64/leave.S, put there when asked).
+// The low half of that offset is zero on purpose: cart memory is written 16 bits at a time,
+// and with the word at zero before, the agent can then only ever read zero or the whole thing.
+static const uint32_t CB_LEAVE = 0x30000, OVERLAY_LEAVE = 0x80000000;
 static const uint32_t OS_MEM_SIZE = 0x318;          // libultra osMemSize
 static const uint32_t POLL_MS = 100, FRAME_MS = 5, PARK_MS = 5, PROBE_MS = 2000, STALE_MS = 5000;
 
@@ -775,6 +781,34 @@ String ra_json() {
 }
 
 uint32_t ra_unlock_count() { return unlock_count; }
+
+String ra_image_url(bool badge) {
+    if (!state_lock) return "";
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    String url = badge ? unlock_badge : shown_icon;
+    xSemaphoreGive(state_lock);
+    return url;
+}
+
+// The agent is asked through the control block; whether RetroAchievements is on, logged in or
+// following this game does not matter.
+String ra_leave_game() {
+    Probe p;
+    if (!cart_ready || !probe(p)) return "the cartridge does not answer";
+    if (!p.agent) return "no game with the agent is running";
+    if (p.revision < 3) return "the menu on the console is too old to leave a game (needs revision 5)";
+    popup_clear();                              // a box on screen writes the same word
+    delay(300);
+    uint8_t word[4], none[4] = {};
+    put32(word, OVERLAY_LEAVE | CB_LEAVE);
+    if (!cart_take(2000)) return "the cartridge is busy";
+    bool ok = cart_write(MIRROR_BASE + CB_OVERLAY, none, 4) && cart_write(MIRROR_BASE + CB_LEAVE, LEAVE_STUB, sizeof LEAVE_STUB);
+    if (ok) delay(50);                          // a few frames: no box left for the agent to draw
+    ok = ok && cart_write(MIRROR_BASE + CB_OVERLAY, word, 4);
+    cart_give(ok);
+    logf("ra: %s asked to give the console back to the menu%s", p.title, ok ? "" : " (write failed)");
+    return ok ? "" : "could not write to the cartridge";
+}
 
 // The last unlock as an event: {"event_type":"unlocked","title",...,"game"}.
 String ra_unlock_json() {

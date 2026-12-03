@@ -1,3 +1,4 @@
 .pio/
 lib/rcheevos/
 src/ui.h
+menu/

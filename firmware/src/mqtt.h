@@ -9,18 +9,22 @@ void mqtt_begin(const String &device_id);
 void mqtt_loop(const String &state);
 
 // Settings and connection state for the web interface, as JSON. The password is never sent
-// back, only whether there is one.
+// back, only whether there is one; the same for the CA certificate.
 String mqtt_json();
 
 struct MqttSettings {
-    bool enabled, discovery;
+    bool enabled, discovery, tls;
     String host, user, base;
     uint16_t port;
 };
 MqttSettings mqtt_settings();
 
-// New settings; an empty password keeps the one stored. Reconnects.
-void mqtt_configure(const MqttSettings &settings, const String &password);
+// New settings; an empty password keeps the one stored. ca: a CA certificate (PEM) to check a
+// TLS broker against, "" for the public ones the firmware carries, nullptr to keep what is
+// stored. Reconnects.
+void mqtt_configure(const MqttSettings &settings, const String &password, const String *ca = nullptr);
 
-// A restart was asked for over MQTT (read once).
+// Asked for over MQTT, for the main loop to carry out (each read once): restart the Link,
+// leave the game for the menu.
 bool mqtt_restart_requested();
+bool mqtt_leave_requested();

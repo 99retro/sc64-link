@@ -28,7 +28,9 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_rom_crc.h>
+#include <uri/UriBraces.h>
 #include <esp_wifi.h>
+#include <mbedtls/platform.h>
 #include <stdarg.h>
 #include <time.h>
 
@@ -41,7 +43,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.9.1";
+static const char *FW_VERSION = "0.10.0";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -72,6 +74,14 @@ static int mps = 64;
 static uint8_t rxbuf[USB_CHUNK];
 static int rxn, rxp;
 static uint32_t next_rtc_sync;
+// Setup > Security and the light (prefs "system").
+static String web_password;                // empty: the web interface, its API and updates ask for nothing
+static volatile bool bridge_on = true;     // the sc64deployer bridge, which has no way to ask for a password
+static volatile bool led_on = true;
+static volatile bool restart_soon;
+#ifndef LED_PIN
+#define LED_PIN 48                         // the RGB LED of the ESP32-S3 DevKitC-1 and its clones (38 on some)
+#endif
 
 void logf(const char *fmt, ...) {
     char line[200];
@@ -406,7 +416,7 @@ static void bridge_task(void *) {
             delay(10);
             continue;
         }
-        if (cart_ready) {
+        if (cart_ready && bridge_on) {
             c.setNoDelay(true);
             xSemaphoreTake(cart_lock, portMAX_DELAY);
             sessions = sessions + 1;
@@ -841,17 +851,43 @@ static volatile int menu_revision = -1;         // of the menu on the console: -
 static volatile bool menu_auto;                 // install by itself (pref "menu"/"auto", on unless turned off)
 static String menu_state = "";                  // last thing the installer did, for the status page
 
-static int menu_image_revision() {
+// The image comes with the firmware (menu_image.S). One handed over through the web interface
+// is used instead while it is newer, which is how a menu is tried before a firmware carries it.
+extern const uint8_t menu_image_start[] asm("menu_image_start"), menu_image_end[] asm("menu_image_end");
+
+static int stored_revision() {
     File f = LittleFS.open(MENU_REVISION, "r");
-    return f ? f.readString().toInt() : 0;
+    return f && LittleFS.exists(MENU_IMAGE) ? f.readString().toInt() : 0;
 }
+
+static int menu_image_revision() { return max(stored_revision(), MENU_EMBEDDED_REVISION); }
+
+struct MenuImage {
+    File file;
+    size_t size = 0, at = 0;
+    MenuImage() {
+        if (stored_revision() > MENU_EMBEDDED_REVISION) file = LittleFS.open(MENU_IMAGE, "r");
+        size = file ? file.size() : menu_image_end - menu_image_start;
+    }
+    size_t read(uint8_t *dst, size_t n) {
+        if (file) return file.read(dst, n);
+        n = min(n, size - at);
+        memcpy(dst, menu_image_start + at, n);
+        at += n;
+        return n;
+    }
+    void rewind() {
+        if (file) file.seek(0);
+        at = 0;
+    }
+};
 
 // With the cart taken. Loads the stored image into cart memory, restarts the menu into it,
 // then writes it to the storage.
 static bool install_menu() {
-    File image = LittleFS.open(MENU_IMAGE, "r");
-    if (!image || !file_buffer) return false;
-    size_t size = image.size(), sent = 0;
+    MenuImage image;
+    if (!image.size || !file_buffer) return false;
+    size_t size = image.size, sent = 0;
     logf("menu: installing revision %d (%u bytes)", menu_image_revision(), (unsigned)size);
     for (size_t n; (n = image.read(file_buffer, 4080)) > 0; sent += n) {
         if (!cart_write(sent, file_buffer, n)) return false;
@@ -869,7 +905,7 @@ static bool install_menu() {
         return false;
     }
     menu_revision = answer.toInt();
-    image.seek(0);
+    image.rewind();
     long long done = 0, unused = 0, written = 0;
     String error;
     for (size_t n; (n = image.read(file_buffer, FILE_CHUNK)) > 0; written += n) {
@@ -915,9 +951,7 @@ static void check_menu() {
         }
     }
     int have = menu_image_revision();
-    if (!have) {
-        menu_state = "no menu image stored on the Link";
-    } else if (menu_revision >= have) {
+    if (menu_revision >= have) {
         menu_state = "up to date";
     } else if (!menu_auto) {
         menu_state = "older than the image on the Link (automatic install is off)";
@@ -961,7 +995,16 @@ static void poll_serial() {
 }
 
 // The web interface is one page (ui.h) talking to the routes below. Everything the menu on
-// the console can set is here too. No authentication: this belongs on a trusted LAN.
+// the console can set is here too. Open unless a password is set (Setup > Security): then
+// every route asks for it (HTTP Basic, user "sc64"), and so do updates over Wi-Fi.
+static bool allowed() { return !web_password.length() || web.authenticate("sc64", web_password.c_str()); }
+
+static WebServer::THandlerFunction guarded(WebServer::THandlerFunction handler) {
+    return [handler] {
+        if (!allowed()) return web.requestAuthentication(BASIC_AUTH, "SC64 Link");
+        handler();
+    };
+}
 
 // Plain text for scripts and curl: the state, the log, then RetroAchievements in full.
 static String status_text() {
@@ -985,6 +1028,8 @@ static String status_text() {
 
 static void send_json(const String &body) { web.send(200, "application/json; charset=utf-8", body); }
 
+static String system_json();
+
 static void api_status() {
     xSemaphoreTake(log_lock, portMAX_DELAY);
     String log = logbuf;
@@ -1002,7 +1047,7 @@ static void api_status() {
     s += String(",\"console\":{\"title\":") + json(console_title) + ",\"menu\":" + json(!strcmp(console_title, "N64FlashcartMenu")) +
          // revision: of the menu running (-1 not asked, 0 one that does not know the Link); image: of the one stored here
          ",\"revision\":" + String((int)menu_revision) + ",\"image\":" + String(menu_image_revision()) + ",\"auto\":" +
-         json((bool)menu_auto) + ",\"state\":" + json(menu_state) + "}";
+         json((bool)menu_auto) + ",\"state\":" + json(menu_state) + ",\"embedded\":" + String(MENU_EMBEDDED_REVISION) + "}";
     s += String(",\"backdrop\":") + json(LittleFS.exists("/www/backdrop.jpg"));
     s += String(",\"wifi\":{\"setup\":") + json((bool)provisioning) + ",\"ssid\":" + json(WiFi.SSID()) + ",\"ip\":" + json(address) +
          ",\"rssi\":" + String(provisioning ? 0 : (int)WiFi.RSSI()) + ",\"host\":\"sc64link.local\"}";
@@ -1014,7 +1059,7 @@ static void api_status() {
          String(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024) + "}";
     // Why it last started: 1 power on, 3 software (update, restart), 4 crash, 5-7 watchdog, 9 brownout.
     s += ",\"reset\":" + String((int)esp_reset_reason());
-    s += ",\"mqtt\":" + mqtt_json();
+    s += ",\"mqtt\":" + mqtt_json() + ",\"system\":" + system_json();
     s += ",\"ra\":" + ra_json() + ",\"log\":" + json(log) + "}";
     send_json(s);
 }
@@ -1185,6 +1230,7 @@ static void upload_flush() {
 }
 
 static void api_fs_upload_data() {
+    if (!allowed()) return;                     // the handler that follows asks for the password
     HTTPUpload &part = web.upload();
     if (part.status == UPLOAD_FILE_START) {
         upload.path = web.arg("path");
@@ -1222,6 +1268,7 @@ static void api_fs_upload_done() {
 static File store;
 
 static void api_store_data() {
+    if (!allowed()) return;
     HTTPUpload &part = web.upload();
     bool menu = web.uri() == "/api/menu/image";
     if (part.status == UPLOAD_FILE_START) {
@@ -1241,9 +1288,14 @@ static void api_store_data() {
 }
 
 // POST /api/menu?do=restart | press&button=a | launch&path=/rom.z64 | install | auto&on=0|1 : the menu on the console
+//                   exit : leave the running game for the menu (see ra_leave_game)
 static void api_menu() {
     String what = web.arg("do"), path, error, answer;
     long long a = 0, b = 0;
+    if (what == "exit") {
+        error = ra_leave_game();
+        return error.length() ? fs_fail(error) : send_json("{\"ok\":true}");
+    }
     if (what == "auto") {
         menu_auto = web.arg("on") != "0";
         Preferences prefs;
@@ -1275,8 +1327,8 @@ static void api_menu() {
 }
 
 // GET: the MQTT settings and whether the broker is connected. POST: any of enabled=0|1, host,
-// port, user, password (empty keeps the stored one), base, discovery=0|1; what is left out
-// stays as it is.
+// port, user, password (empty keeps the stored one), base, discovery=0|1, tls=0|1, ca (a CA
+// certificate in PEM for TLS, empty for the public ones); what is left out stays as it is.
 static void api_mqtt() {
     if (web.method() == HTTP_POST) {
         MqttSettings s = mqtt_settings();
@@ -1286,20 +1338,89 @@ static void api_mqtt() {
         if (web.hasArg("port")) s.port = web.arg("port").toInt();
         if (web.hasArg("user")) s.user = web.arg("user");
         if (web.hasArg("base")) s.base = web.arg("base");
+        if (web.hasArg("tls")) s.tls = web.arg("tls") == "1";
         s.host.trim();
         s.user.trim();
         s.base.trim();
-        mqtt_configure(s, web.arg("password"));
+        String ca = web.arg("ca");
+        mqtt_configure(s, web.arg("password"), web.hasArg("ca") ? &ca : nullptr);
     }
     send_json(mqtt_json());
 }
 
+static const char *reset_reason() {
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON: return "power on";
+        case ESP_RST_SW: return "restart";
+        case ESP_RST_PANIC: return "crash";
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT: return "watchdog";
+        case ESP_RST_BROWNOUT: return "brownout";
+        default: return "other";
+    }
+}
+
 // What goes out on MQTT: the part of the state worth acting on, without the log.
+// "boot": when the Link started (Unix time, 0 until the clock is set); "memory": free, in kB.
 static String mqtt_state() {
+    static time_t boot;
+    time_t now = time(nullptr);
+    if (!boot && now > 1700000000) boot = now - millis() / 1000;
     bool menu = !strcmp(console_title, "N64FlashcartMenu");
-    return String("{\"version\":") + json(FW_VERSION) + ",\"cart\":" + json((bool)cart_ready) + ",\"console\":" +
-           json(menu ? "menu" : console_title) + ",\"menu\":" + json(menu) + ",\"ip\":" + json(WiFi.localIP().toString()) +
-           ",\"rssi\":" + String((int)WiFi.RSSI()) + ",\"ra\":" + ra_json() + "}";
+    return String("{\"version\":") + json(FW_VERSION) + ",\"cart\":" + json((bool)cart_ready) + ",\"cart_firmware\":" +
+           json(cart_version) + ",\"console\":" + json(menu ? "menu" : console_title) + ",\"menu\":" + json(menu) + ",\"ip\":" +
+           json(WiFi.localIP().toString()) + ",\"rssi\":" + String((int)WiFi.RSSI()) + ",\"memory\":" +
+           String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + ",\"boot\":" + String((unsigned long)boot) + ",\"reset\":" +
+           json(reset_reason()) + ",\"ra\":" + ra_json() + "}";
+}
+
+static String system_json() {
+    return String("{\"password\":") + json(web_password.length() > 0) + ",\"bridge\":" + json((bool)bridge_on) + ",\"led\":" +
+           json((bool)led_on) + "}";
+}
+
+// GET: {"password": is one set, "bridge", "led"}. POST: any of password= (empty removes it; the
+// Link restarts, so that updates over Wi-Fi ask for it too), bridge=0|1 (the sc64deployer
+// bridge on port 9064, which cannot ask for a password), led=0|1.
+static void api_system() {
+    if (web.method() == HTTP_POST) {
+        Preferences prefs;
+        prefs.begin("system");
+        if (web.hasArg("bridge")) prefs.putBool("bridge", bridge_on = web.arg("bridge") == "1");
+        if (web.hasArg("led")) prefs.putBool("led", led_on = web.arg("led") == "1");
+        if (web.hasArg("password")) {
+            web_password = web.arg("password");
+            prefs.putString("pass", web_password);
+            logf("security: password %s from %s, restarting", web_password.length() ? "set" : "removed",
+                 web.client().remoteIP().toString().c_str());
+            restart_soon = true;
+        }
+    }
+    send_json(system_json());
+}
+
+// The light on the board, kept dim (it sits next to a TV): gold pulses for a few seconds
+// after an achievement, blue blinks while waiting for Wi-Fi setup, red with no cartridge,
+// green during a game, white in the menu.
+static void led_tick() {
+    static uint32_t next, unlocks = UINT32_MAX, gold_until, shown = UINT32_MAX;
+    if ((int32_t)(millis() - next) < 0) return;
+    next = millis() + 100;
+    uint32_t count = ra_unlock_count();
+    if (unlocks != UINT32_MAX && count != unlocks) gold_until = millis() + 8000;
+    unlocks = count;
+    bool blink = (millis() / 400) & 1;
+    uint32_t colour = 0;                        // 0xRRGGBB
+    if (!led_on) colour = 0;
+    else if (gold_until && (int32_t)(gold_until - millis()) > 0) colour = blink ? 0x302000 : 0x080500;
+    else if (provisioning) colour = blink ? 0x000018 : 0;
+    else if (!cart_ready) colour = 0x180000;
+    else if (!strcmp(console_title, "N64FlashcartMenu")) colour = 0x060608;
+    else if (console_title[0]) colour = 0x001000;
+    if (colour == shown) return;
+    shown = colour;
+    rgbLedWrite(LED_PIN, colour >> 16, (colour >> 8) & 0xFF, colour & 0xFF);
 }
 
 static void api_restart() {
@@ -1316,11 +1437,25 @@ void setup() {
     // nearly all of the 8 MiB of PSRAM is free: send every allocation that is not tiny there.
     // Without this a TLS handshake during a game load ran internal RAM down to 1 KiB.
     heap_caps_malloc_extmem_enable(256);
+    // TLS as well: the core is built to keep it in internal RAM whatever its size, about
+    // 40 KiB per connection, and there can be two at once (RetroAchievements and the broker).
+    mbedtls_platform_set_calloc_free(
+        [](size_t count, size_t size) {
+            return heap_caps_calloc_prefer(count, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        },
+        free);
     log_lock = xSemaphoreCreateMutex();
     cart_lock = xSemaphoreCreateMutex();
     xfer_done = xSemaphoreCreateBinary();
     new_devs = xQueueCreate(8, sizeof(uint8_t));
     logf("SC64 Link %s starting", FW_VERSION);
+    {
+        Preferences prefs;
+        prefs.begin("system", true);
+        web_password = prefs.getString("pass", "");
+        bridge_on = prefs.getBool("bridge", true);
+        led_on = prefs.getBool("led", true);
+    }
     if (!LittleFS.begin(true)) logf("saves: filesystem unavailable");   // true = format on first use
     LittleFS.mkdir("/saves");
 
@@ -1379,34 +1514,41 @@ void setup() {
     MDNS.addService("sc64link", "tcp", 80);
     MDNS.addServiceTxt("sc64link", "tcp", "id", id);
     MDNS.addServiceTxt("sc64link", "tcp", "version", FW_VERSION);
-    web.on("/", [] {                            // the web interface, stored gzipped (scripts/embed_ui.py)
+    web.on("/", guarded([] {                    // the web interface, stored gzipped (scripts/embed_ui.py)
         web.sendHeader("Content-Encoding", "gzip");
         web.send_P(200, "text/html; charset=utf-8", (const char *)UI, UI_SIZE);
-    });
-    web.on("/api/status", api_status);
-    web.on("/api/status.txt", [] { web.send(200, "text/plain; charset=utf-8", status_text()); });
-    web.on("/api/ra", api_ra);
-    web.on("/api/achievements", [] { send_json(ra_achievements_json()); });
-    web.on("/api/ra/set", [] {                  // the achievement set as the server sent it (debug)
+    }));
+    web.on("/api/status", guarded(api_status));
+    web.on("/api/status.txt", guarded([] { web.send(200, "text/plain; charset=utf-8", status_text()); }));
+    web.on("/api/ra", guarded(api_ra));
+    web.on("/api/achievements", guarded([] { send_json(ra_achievements_json()); }));
+    web.on("/api/ra/set", guarded([] {          // the achievement set as the server sent it (debug)
         File set = LittleFS.open("/ra/set.json", "r");
         if (!set) return web.send(404, "text/plain", "no achievement set fetched yet");
         web.streamFile(set, "application/json");
-    });
-    web.on("/api/wifi/scan", api_wifi_scan);
-    web.on("/api/wifi", api_wifi);
-    web.on("/api/saves", api_saves);
-    web.on("/api/restart", api_restart);
-    web.on("/api/mqtt", api_mqtt);
-    web.on("/api/fs", api_fs);
-    web.on("/api/fs/file", HTTP_GET, api_fs_download);
-    web.on("/api/fs/file", HTTP_POST, api_fs_upload_done, api_fs_upload_data);
-    web.on("/api/menu", HTTP_POST, api_menu);
-    web.on("/api/menu/image", HTTP_POST, [] { send_json("{\"ok\":true}"); }, api_store_data);
-    web.on("/api/backdrop", HTTP_POST, [] { send_json("{\"ok\":true}"); }, api_store_data);
-    web.on("/api/backdrop", HTTP_DELETE, [] {
+    }));
+    web.on("/api/wifi/scan", guarded(api_wifi_scan));
+    web.on("/api/wifi", guarded(api_wifi));
+    web.on("/api/saves", guarded(api_saves));
+    web.on("/api/restart", guarded(api_restart));
+    web.on("/api/mqtt", guarded(api_mqtt));
+    web.on("/api/system", guarded(api_system));
+    web.on("/api/fs", guarded(api_fs));
+    web.on("/api/fs/file", HTTP_GET, guarded(api_fs_download));
+    web.on("/api/fs/file", HTTP_POST, guarded(api_fs_upload_done), api_fs_upload_data);
+    web.on("/api/menu", HTTP_POST, guarded(api_menu));
+    web.on("/api/menu/image", HTTP_POST, guarded([] { send_json("{\"ok\":true}"); }), api_store_data);
+    web.on("/api/backdrop", HTTP_POST, guarded([] { send_json("{\"ok\":true}"); }), api_store_data);
+    web.on("/api/backdrop", HTTP_DELETE, guarded([] {
         LittleFS.remove("/www/backdrop.jpg");
         send_json("{\"ok\":true}");
-    });
+    }));
+    // The menu image this firmware carries, for the one time it has to be copied to an SD card
+    // by hand: a console whose menu does not know the Link cannot be handed it over USB.
+    web.on("/sc64menu.n64", guarded([] {
+        web.sendHeader("Content-Disposition", "attachment; filename=\"sc64menu.n64\"");
+        web.send_P(200, "application/octet-stream", (const char *)menu_image_start, menu_image_end - menu_image_start);
+    }));
     web.serveStatic("/backdrop.jpg", LittleFS, "/www/backdrop.jpg", "max-age=60");
     web.enableCORS(true);                       // lets the page be served from a computer while it is worked on
     {
@@ -1414,8 +1556,16 @@ void setup() {
         prefs.begin("menu", true);
         menu_auto = prefs.getBool("auto", true);
     }
+    if (LittleFS.exists(MENU_IMAGE) && stored_revision() <= MENU_EMBEDDED_REVISION) {     // the firmware carries a newer one
+        LittleFS.remove(MENU_IMAGE);
+        LittleFS.remove(MENU_REVISION);
+    }
     file_buffer = (uint8_t *)ps_malloc(FILE_CHUNK);
-    web.serveStatic("/saves/", LittleFS, "/saves/");
+    web.on(UriBraces("/saves/{}"), HTTP_GET, guarded([] {           // the save copies
+        File file = LittleFS.open("/saves/" + web.pathArg(0), "r");
+        if (!file) return web.send(404, "text/plain", "not found");
+        web.streamFile(file, "application/octet-stream");
+    }));
     for (const char *old : {"wifi", "ra", "saves"}) {       // addresses of the pages this interface replaced
         web.on(String("/") + old, [old] {
             web.sendHeader("Location", String("/#") + old);
@@ -1424,6 +1574,7 @@ void setup() {
     }
     web.begin();
     ArduinoOTA.setHostname("sc64link");
+    if (web_password.length()) ArduinoOTA.setPassword(web_password.c_str());
     ArduinoOTA.begin();
     xTaskCreate(bridge_task, "bridge", 8192, nullptr, 3, nullptr);
     xTaskCreate(listen_task, "listen", 8192, nullptr, 2, nullptr);
@@ -1442,9 +1593,17 @@ void loop() {
         mqtt_loop(mqtt_state());
         if (mqtt_restart_requested()) {
             logf("restart requested over MQTT");
-            delay(300);
-            ESP.restart();
+            restart_soon = true;
         }
+        if (mqtt_leave_requested()) {
+            String why = ra_leave_game();
+            if (why.length()) logf("mqtt: cannot leave the game: %s", why.c_str());
+        }
+    }
+    led_tick();
+    if (restart_soon) {
+        delay(400);
+        ESP.restart();
     }
     if (provisioning && WiFi.status() == WL_CONNECTED) {
         provisioning = false;

@@ -152,6 +152,8 @@ dl{margin:0;padding:4px 0}
 /* Actions wear the controller's buttons, as the menu's bottom bar does. */
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:6px 11px 6px 7px;font-size:13.5px;text-decoration:none;color:var(--ink);min-height:38px}
 .btn:hover{background:var(--hl)}
+button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.install{margin:8px 0}.install small{margin-top:6px}
 .btn i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;text-shadow:none;border:2px solid rgba(0,0,0,.35)}
 .btn .a{background:#3d57c9}.btn .b{background:#2f7d34}.btn .c{background:var(--yellow);color:#231a00}
 .bar{border:3px solid var(--ink);border-radius:3px;background:var(--glass);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;position:sticky;bottom:max(8px,env(safe-area-inset-bottom));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -256,7 +258,7 @@ dl{margin:0;padding:4px 0}
       <li><span>Nintendo 64</span></li>
       <li data-by="cartridge slot"><span>SummerCart64</span></li>
       <li data-by="USB" class="me"><span>SC64 Link<small>ESP32-S3</small></span></li>
-      <li data-by="Wi-Fi"><span>Phone, computer, Home Assistant<small>browser, sc64deployer</small></span></li>
+      <li data-by="Wi-Fi"><span>Phone, computer, home automation<small>browser, MQTT, sc64deployer</small></span></li>
     </ul>
     <p>The Link is the cartridge's USB host, so no computer stays attached. It was inspired by the sd2snes+ Link for the SNES.</p>
   </div>
@@ -335,21 +337,27 @@ dl{margin:0;padding:4px 0}
       <small>Sets the cartridge's real-time clock from the network.</small></li>
     <li class="row"><b>Save copies</b><span class="v">[current + previous]</span>
       <small>When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
+    <li class="row"><b>Back to the menu</b><span class="v">[no reset button needed]</span>
+      <small>A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. <a href="https://github.com/hudsonbrendon/sc64-link#leaving-a-game">How</a>.</small></li>
     <li class="row"><b>Menu updates</b><span class="v">[SD card stays in]</span>
-      <small>The Link keeps an image of the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
+      <small>The firmware carries the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
     <li class="row"><b>MQTT</b><span class="v">[any broker]</span>
-      <small>The current game, activity, achievements and each unlock are published to a broker of yours, and the Link takes commands from it: Node-RED, openHAB, a script. Home Assistant finds it by itself through MQTT discovery, nothing to install. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
-    <li class="row"><b>Home Assistant</b><span class="v">[without a broker]</span>
-      <small>There is also a native integration, <a href="https://github.com/hudsonbrendon/ha-sc64-link">hudsonbrendon/ha-sc64-link</a>, which finds the Link on the network.</small></li>
+      <small>The current game, activity, achievements and each unlock are published to a broker of yours, plain or over TLS, and the Link takes commands from it: Node-RED, openHAB, a script. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
+    <li class="row"><b>Home Assistant</b><span class="v">[nothing to install]</span>
+      <small>With MQTT on, Home Assistant finds the Link by itself: 26 entities, among them the game, its achievements, an event for each unlock and a button to go back to the menu.</small></li>
+    <li class="row"><b>Password</b><span class="v">[optional]</span>
+      <small>Off by default. Once set, the web interface, its API and updates over Wi-Fi ask for it.</small></li>
+    <li class="row"><b>Status light</b><span class="v">[can be turned off]</span>
+      <small>The board's LED: white in the menu, green during a game, gold for an achievement, red with no cartridge.</small></li>
     <li class="row"><b>Firmware updates</b><span class="v">[over Wi-Fi]</span>
       <small>The Link's own firmware updates over Wi-Fi.</small></li>
   </ul>
   <h3 class="ol">A case to print</h3>
   <div class="pad">
-    <p>A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it (one colour, or one filament per colour) and a small hole over the status light. No screws, no supports, about half an hour to print. The files will be published in the repository once a test print confirms the fit.</p>
+    <p>A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files will be published in the repository once a test print confirms the fit.</p>
     <div class="pair gap">
-      <img src="img/case-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the closed case: a grey box with one rounded end and the SC64 Link logo in green, blue, yellow and red on the lid.">
-      <img src="img/case-open-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the case with the lid lifted, showing the board inside.">
+      <img src="img/case-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the closed case in black: a box with one rounded end, the S of the logo in green, the C in blue, 64 and LINK in red, and a small hole next to the logo.">
+      <img src="img/case-white-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the same case in white, with the same logo colours.">
     </div>
   </div>
 </section>
@@ -365,7 +373,13 @@ dl{margin:0;padding:4px 0}
   <h3 class="ol">Five steps</h3>
   <ol class="steps">
     <li><b>Close the USB-OTG jumper.</b><small>One solder jumper on the board. Closed, it feeds 5 V to the cartridge.</small></li>
-    <li><b>Flash the firmware.</b><small>With PlatformIO, from the repository:</small>
+    <li id="install"><b>Flash the firmware.</b><small>From Chrome or Edge on a computer, with the board's <code>COM</code> socket on a USB cable: the button below writes version <span id="fw-version">the latest</span>. Nothing to install.</small>
+      <div class="install"><esp-web-install-button manifest="firmware/manifest.json">
+        <button slot="activate" class="btn ol"><i class="a" aria-hidden="true">A</i>Install the firmware</button>
+        <small slot="unsupported">This browser cannot talk to the board (it needs Web Serial: Chrome or Edge on a computer). Use PlatformIO instead.</small>
+        <small slot="not-allowed">The installer needs this page to be opened over https.</small>
+      </esp-web-install-button></div>
+      <small>Or with PlatformIO, from the repository:</small>
       <pre><code>cd firmware
 pio run -t upload</code></pre></li>
     <li><b>Plug it in.</b><small>The board's <code>USB</code> socket goes to the cartridge, its <code>COM</code> socket to a 5 V charger.</small></li>
@@ -379,10 +393,10 @@ pio run -t upload</code></pre></li>
   <h2 class="ol">Limits</h2>
   <p class="flag">SC64 Link is experimental. Read this list before you build one.</p>
   <ul class="list">
-    <li class="row"><b>RetroAchievements</b><span class="v">[softcore, one game]</span>
-      <small>Softcore only. Verified with Mario Kart 64; other games are untested.</small></li>
-    <li class="row"><b>No authentication</b><span class="v">[home network only]</span>
-      <small>The web interface, the bridge and firmware updates accept anyone who can reach them. Keep the Link on a trusted home network.</small></li>
+    <li class="row"><b>RetroAchievements</b><span class="v">[softcore, few games tried]</span>
+      <small>Softcore only. Achievements have been unlocked in Mario Kart 64; Vigilante 8 has been followed with none earned yet. Other games are untested.</small></li>
+    <li class="row"><b>Security</b><span class="v">[home network]</span>
+      <small>No password until you set one, and HTTP is not encrypted. The sc64deployer bridge cannot ask for a password at all; it has its own off switch.</small></li>
     <li class="row"><b>Patched menu</b><span class="v">[required]</span>
       <small>The Link needs its fork of N64FlashcartMenu on the cartridge.</small></li>
     <li class="row"><b>Wi-Fi</b><span class="v">[2.4 GHz only]</span></li>
@@ -398,7 +412,6 @@ pio run -t upload</code></pre></li>
   <ul class="list">
     <li><a class="row" href="https://github.com/hudsonbrendon/sc64-link"><b>Repository</b><span class="v">[hudsonbrendon/sc64-link]</span></a></li>
     <li><a class="row" href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link"><b>Patched menu</b><span class="v">[hudsonbrendon/N64FlashcartMenu]</span></a></li>
-    <li><a class="row" href="https://github.com/hudsonbrendon/ha-sc64-link"><b>Home Assistant integration</b><span class="v">[hudsonbrendon/ha-sc64-link]</span></a></li>
     <li><a class="row" href="https://github.com/Polprzewodnikowy/SummerCart64"><b>SummerCart64</b><span class="v">[Polprzewodnikowy/SummerCart64]</span></a></li>
     <li><a class="row" href="https://github.com/Polprzewodnikowy/N64FlashcartMenu"><b>N64FlashcartMenu</b><span class="v">[Polprzewodnikowy/N64FlashcartMenu]</span></a></li>
     <li><a class="row" href="https://retroachievements.org"><b>RetroAchievements</b><span class="v">[retroachievements.org]</span></a></li>
@@ -406,7 +419,7 @@ pio run -t upload</code></pre></li>
   </ul>
   <div class="pad rule">
     <p>The SC64 Link logo is the SummerCart64 logo with LINK added. SummerCart64 and its logo are by Mateusz Faderewski (Polprzewodnikowy), licensed under GPL-3.0.</p>
-    <p>SC64 Link is not affiliated with Nintendo, RetroAchievements or the SummerCart64 project.</p>
+    <p>SC64 Link is free software under the GPL-3.0. It is not affiliated with Nintendo, RetroAchievements or the SummerCart64 project.</p>
   </div>
 </footer>
 
@@ -434,5 +447,7 @@ pio run -t upload</code></pre></li>
   }
 })();
 </script>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
+<script>fetch("firmware/manifest.json").then(r=>r.json()).then(m=>{document.getElementById("fw-version").textContent=m.version}).catch(()=>{})</script>
 </body>
 </html>

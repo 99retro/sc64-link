@@ -216,16 +216,25 @@ progress{width:100%;height:12px;accent-color:var(--green)}
           <div class="acts"><button class="btn"><i class="a">A</i><span data-t="apply"></span></button></div>
         </form>
         <button class="sw" id="mq_disc" role="switch"><span><span data-t="mq_disc"></span><small data-t="mq_disc_note"></small></span><em></em></button>
+        <button class="sw" id="mq_tls" role="switch"><span><span data-t="mq_tls"></span><small data-t="mq_tls_note"></small></span><em></em></button>
+        <form id="mq_ca_form" class="pad" style="padding-top:0" hidden><label class="f" data-t="mq_ca" for="mq_ca"></label>
+          <textarea id="mq_ca" spellcheck="false" style="min-height:110px"></textarea>
+          <div class="acts"><button class="btn"><i class="a">A</i><span data-t="apply"></span></button><button class="btn plain" type="button" id="mq_ca_clear" data-t="mq_ca_clear"></button></div></form>
         <div class="list" id="mq_rows"></div>
         <h2>Home Assistant</h2>
-        <div class="pad"><p class="note" style="margin:0" data-t="ha_note"></p>
-          <div class="acts"><a class="btn" id="ha_add" target="_blank" rel="noopener"><i class="a">A</i><span data-t="ha_add"></span></a></div></div>
-        <div class="list" id="ha_rows"></div>
+        <div class="pad"><p class="note" style="margin:0" data-t="ha_note"></p></div>
+        <h2 data-t="sec_title"></h2>
+        <div class="pad" style="padding-bottom:0"><p class="note" style="margin:0" data-t="sec_note"></p></div>
+        <div class="list" id="sec_rows"></div>
+        <form id="sec_form" class="pad" style="padding-top:0"><label class="f" data-t="sec_pass" for="sec_pass"></label><input type="password" id="sec_pass" autocomplete="new-password">
+          <div class="acts"><button class="btn"><i class="a">A</i><span data-t="sec_set"></span></button><button class="btn plain" type="button" id="sec_clear" data-t="sec_clear"></button></div></form>
+        <button class="sw" id="sec_bridge" role="switch"><span><span data-t="sec_bridge"></span><small data-t="sec_bridge_note"></small></span><em></em></button>
         <h2 data-t="up_title"></h2>
         <div class="list" id="up_rows"></div>
         <button class="sw" id="up_auto" role="switch"><span><span data-t="up_auto"></span><small data-t="up_auto_note"></small></span><em></em></button>
         <h2 data-t="sys"></h2>
         <div class="list" id="sys_rows"></div>
+        <button class="sw" id="led_on" role="switch"><span><span data-t="led"></span><small data-t="led_note"></small></span><em></em></button>
         <div class="pad" style="padding-top:4px"><div class="acts"><button class="btn" id="restart_link"><i class="s">S</i><span data-t="restart_link"></span></button></div></div>
         <h2 data-t="log"></h2>
         <pre id="log"></pre>
@@ -249,7 +258,13 @@ en:{home:"Home",games:"Games",trophies:"Trophies",saves:"Saves",setup:"Setup",st
  no_console_sub:"The cartridge is not answering. Is the Nintendo 64 on?",of:"of",unlocked:"achievements unlocked",
  cart:"Cartridge",fw:"firmware",wifi:"Wi-Fi",address:"Address",clock:"Cartridge clock",synced:"set from the network",notsynced:"not set yet",
  bridge:"Network bridge",sessions:"sessions",menu_rev:"Menu on the console",rev:"revision",not_link:"does not know the Link",no_answer:"not answering",
- restart_menu:"Restart the menu",upload:"Upload",new_folder:"New folder",up:"Up",open:"Open",test_box:"Test box on the TV",
+ restart_menu:"Restart the menu",exit_game:"Back to the menu",exit_ask:"Leave {0} and go back to the menu? Anything the game has not saved is lost, as with the reset button.",exit_sent:"Asked the console to go back to the menu…",
+ mq_tls:"Encrypted connection (TLS)",mq_tls_note:"For a broker that listens with TLS, usually on port 8883.",mq_ca:"Certificate authority of the broker (PEM)",mq_ca_clear:"Use the public ones",mq_ca_kept:"One is stored. Paste another to replace it.",mq_ca_none:"Leave empty for a broker with a certificate from a public authority. For your own authority, paste its certificate here.",
+ sec_title:"Security",sec_note:"Nothing here asks for a password until you set one. With a password, the web interface, its API and updates over Wi-Fi ask for it (user sc64).",sec_state:"Password",sec_on:"set",sec_off:"none",sec_pass:"New password",sec_set:"Set the password",sec_clear:"Remove it",
+ sec_ask:"Set this password? The Link restarts and the browser will ask for it: user sc64.",sec_ask_clear:"Remove the password? The Link restarts.",sec_done:"Saved. The Link is restarting…",
+ sec_bridge:"Bridge for sc64deployer",sec_bridge_note:"Port 9064 gives a computer the whole cartridge and cannot ask for a password. Turn it off if you do not use sc64deployer through the Link.",
+ led:"Light on the board",led_note:"White in the menu, green during a game, gold for an achievement, red with no cartridge, blue while waiting for Wi-Fi setup.",
+ up_firmware:"comes with this firmware",up_get:"Download the image",upload:"Upload",new_folder:"New folder",up:"Up",open:"Open",test_box:"Test box on the TV",
  need_menu:"The console is running a game. Its SD card can be managed when it is back in the menu.",
  need_console:"The console is not answering, so its SD card cannot be reached.",
  menu_silent:"The menu on the console is not answering. It may be starting, or it needs the menu that knows the Link (Setup, Menu updates).",empty:"Nothing here yet. Upload a game to this folder.",
@@ -276,10 +291,10 @@ en:{home:"Home",games:"Games",trophies:"Trophies",saves:"Saves",setup:"Setup",st
  mq_on:"Publish to MQTT",mq_host:"Broker address",mq_port:"Port",mq_user:"User (if the broker asks for one)",mq_base:"Base topic",
  mq_disc:"Home Assistant discovery",mq_disc_note:"Announces the Link so its sensors, switch and unlock event show up in Home Assistant by themselves.",
  mq_off:"Off",mq_nohost:"No broker set",mq_ok:"Connected",mq_wait:"Connecting…",mq_kept:"saved; leave empty to keep",mq_state_t:"State",mq_unlock_t:"Unlocks",mq_set_t:"Commands",
- ha_note:"With MQTT on (above), Home Assistant picks the Link up through its MQTT integration, nothing to install. There is also a native integration, SummerCart64 Link, which finds the Link on the network once installed.",
- ha_add:"Add to Home Assistant",ha_id:"Device id",ha_name:"Announced as",ha_old:"Bridge for the older integration",
+ ha_note:"With MQTT on (above) and discovery left on, Home Assistant finds the Link through its own MQTT integration: sensors for the game and its achievements, an event for each unlock, switches and buttons. Nothing to install.",
+
  up_title:"Menu updates",up_have:"Image kept on the Link",up_none:"none",up_run:"Running on the console",up_state:"Last result",up_install:"Install it now",
- up_load:"Load a menu image",up_note:"The image is the sc64menu-revN.n64 file from the project's releases. The Link keeps it and puts it on the cartridge.",up_rev:"Revision number of this image",
+ up_load:"Try another image",up_note:"The Link carries the menu it needs and puts it on the cartridge when the console's menu is older. Only the first time, on a cartridge whose menu does not know the Link, the image has to be copied to the SD card by hand as sc64menu.n64.",up_rev:"Revision number of this image",
  up_auto:"Keep the menu up to date",up_auto_note:"When the console's menu is older than the image the Link holds, the Link installs it and writes it to the SD card.",
  sys:"System",version:"Version",uptime:"Running for",mem:"Free memory",reset:"Last start",restart_link:"Restart the Link",log:"Log",
  resets:{1:"power on",3:"restart or update",4:"crash",5:"watchdog",6:"watchdog",7:"watchdog",9:"power dip"},
@@ -297,7 +312,13 @@ pt:{home:"Início",games:"Jogos",trophies:"Troféus",saves:"Saves",setup:"Ajuste
  no_console_sub:"O cartucho não está respondendo. O Nintendo 64 está ligado?",of:"de",unlocked:"conquistas desbloqueadas",
  cart:"Cartucho",fw:"firmware",wifi:"Wi-Fi",address:"Endereço",clock:"Relógio do cartucho",synced:"ajustado pela rede",notsynced:"ainda não ajustado",
  bridge:"Ponte de rede",sessions:"sessões",menu_rev:"Menu no console",rev:"revisão",not_link:"não conhece o Link",no_answer:"sem resposta",
- restart_menu:"Reiniciar o menu",upload:"Enviar",new_folder:"Nova pasta",up:"Subir",open:"Abrir",test_box:"Testar aviso na TV",
+ restart_menu:"Reiniciar o menu",exit_game:"Voltar ao menu",exit_ask:"Sair de {0} e voltar ao menu? O que o jogo não salvou se perde, como no botão de reset.",exit_sent:"Pedido enviado: o console está voltando ao menu…",
+ mq_tls:"Conexão criptografada (TLS)",mq_tls_note:"Para broker que atende com TLS, normalmente na porta 8883.",mq_ca:"Autoridade certificadora do broker (PEM)",mq_ca_clear:"Usar as públicas",mq_ca_kept:"Há uma guardada. Cole outra para trocar.",mq_ca_none:"Deixe vazio para broker com certificado de autoridade pública. Para autoridade própria, cole o certificado dela aqui.",
+ sec_title:"Segurança",sec_note:"Nada aqui pede senha até você definir uma. Com senha, a interface web, a API e a atualização por Wi-Fi passam a pedir (usuário sc64).",sec_state:"Senha",sec_on:"definida",sec_off:"nenhuma",sec_pass:"Nova senha",sec_set:"Definir a senha",sec_clear:"Remover",
+ sec_ask:"Definir esta senha? O Link reinicia e o navegador vai pedir: usuário sc64.",sec_ask_clear:"Remover a senha? O Link reinicia.",sec_done:"Salvo. O Link está reiniciando…",
+ sec_bridge:"Ponte para o sc64deployer",sec_bridge_note:"A porta 9064 entrega o cartucho inteiro a um computador e não tem como pedir senha. Desligue se você não usa o sc64deployer pelo Link.",
+ led:"Luz da placa",led_note:"Branca no menu, verde durante o jogo, dourada numa conquista, vermelha sem cartucho, azul esperando a configuração do Wi-Fi.",
+ up_firmware:"vem com este firmware",up_get:"Baixar a imagem",upload:"Enviar",new_folder:"Nova pasta",up:"Subir",open:"Abrir",test_box:"Testar aviso na TV",
  need_menu:"O console está rodando um jogo. O cartão SD pode ser gerenciado quando ele voltar ao menu.",
  need_console:"O console não está respondendo, então o cartão SD não pode ser acessado.",
  menu_silent:"O menu do console não está respondendo. Pode estar iniciando, ou falta o menu que conhece o Link (Ajustes, Atualização do menu).",empty:"Nada aqui ainda. Envie um jogo para esta pasta.",
@@ -324,10 +345,10 @@ pt:{home:"Início",games:"Jogos",trophies:"Troféus",saves:"Saves",setup:"Ajuste
  mq_on:"Publicar no MQTT",mq_host:"Endereço do broker",mq_port:"Porta",mq_user:"Usuário (se o broker pedir)",mq_base:"Tópico base",
  mq_disc:"Descoberta do Home Assistant",mq_disc_note:"Anuncia o Link para que os sensores, a chave e o evento de destrave apareçam sozinhos no Home Assistant.",
  mq_off:"Desligado",mq_nohost:"Sem broker definido",mq_ok:"Conectado",mq_wait:"Conectando…",mq_kept:"salva; deixe vazio para manter",mq_state_t:"Estado",mq_unlock_t:"Destraves",mq_set_t:"Comandos",
- ha_note:"Com o MQTT ligado (acima), o Home Assistant encontra o Link pela integração MQTT, sem instalar nada. Também existe uma integração nativa, SummerCart64 Link, que acha o Link na rede depois de instalada.",
- ha_add:"Adicionar ao Home Assistant",ha_id:"Id do aparelho",ha_name:"Anunciado como",ha_old:"Ponte para a integração antiga",
+ ha_note:"Com o MQTT ligado (acima) e a descoberta ligada, o Home Assistant encontra o Link pela própria integração MQTT: sensores do jogo e das conquistas, um evento a cada destrave, chaves e botões. Nada para instalar.",
+
  up_title:"Atualização do menu",up_have:"Imagem guardada no Link",up_none:"nenhuma",up_run:"Rodando no console",up_state:"Último resultado",up_install:"Instalar agora",
- up_load:"Carregar imagem do menu",up_note:"A imagem é o arquivo sc64menu-revN.n64 das versões do projeto. O Link guarda e coloca no cartucho.",up_rev:"Número da revisão desta imagem",
+ up_load:"Testar outra imagem",up_note:"O Link traz o menu de que precisa e coloca no cartucho quando o menu do console é mais antigo. Só na primeira vez, num cartucho cujo menu não conhece o Link, a imagem precisa ser copiada à mão para o cartão SD como sc64menu.n64.",up_rev:"Número da revisão desta imagem",
  up_auto:"Manter o menu atualizado",up_auto_note:"Quando o menu do console é mais antigo que a imagem guardada no Link, o Link instala e grava no cartão SD.",
  sys:"Sistema",version:"Versão",uptime:"Ligado há",mem:"Memória livre",reset:"Última partida",restart_link:"Reiniciar o Link",log:"Registro",
  resets:{1:"ligado na energia",3:"reinício ou atualização",4:"travamento",5:"watchdog",6:"watchdog",7:"watchdog",9:"queda de energia"},
@@ -378,7 +399,7 @@ function ask(text,value,yes,danger){return new Promise(done=>{const d=$("ask"),t
   if(typing)$("ask_in").value=value;d.onclose=()=>done(d.returnValue==="ok"?(typing?$("ask_in").value.trim():true):null);d.returnValue="";d.showModal();if(typing)$("ask_in").select()})}
 
 // ---- tabs and the action bar
-const hints={home:()=>S&&S.console.menu?[["A","a",T.restart_menu,()=>menu({do:"restart"})]]:[],
+const hints={home:()=>!S||!S.cart.ready?[]:S.console.menu?[["A","a",T.restart_menu,()=>menu({do:"restart"})]]:S.console.title?[["S","s",T.exit_game,exitGame]]:[],
  games:()=>[["A","a",T.upload,()=>$("up_file").click()],["C","c",T.new_folder,newFolder],["B","b",T.up,goUp]],
  trophies:()=>[["A","a",T.test_box,()=>api("ra",{popup:"SC64 Link"}).then(()=>toast(T.sent_box))]],saves:()=>[],setup:()=>[]};
 function show(name){tab=name;document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===name));
@@ -413,11 +434,12 @@ function render(){const s=S,r=s.ra,w=s.wifi,c=s.console;
   $("w_now").innerHTML=kv(T.net,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm")+kv(T.address,esc(w.ip)+" / "+esc(w.host));
   const mq=s.mqtt;if(mq){if(!mqFilled)mqFill(mq);
     const sw=(id,v)=>{$(id).setAttribute("aria-checked",v);$(id).querySelector("em").textContent=v?T.on:T.off};sw("mq_on",mq.enabled);sw("mq_disc",mq.discovery);
-    $("mq_state").textContent=!mq.enabled?T.mq_off:!mq.host?T.mq_nohost:mq.connected?T.mq_ok+" · "+mq.host:mq.error||T.mq_wait;
+    $("mq_state").textContent=!mq.enabled?T.mq_off:!mq.host?T.mq_nohost:mq.connected?T.mq_ok+" · "+mq.host+(mq.tls?" · TLS":""):mq.error||T.mq_wait;
+    sw("mq_tls",mq.tls);$("mq_ca_form").hidden=!mq.tls;$("mq_ca").placeholder=mq.ca?T.mq_ca_kept:T.mq_ca_none;$("mq_ca_clear").hidden=!mq.ca;
     $("mq_rows").innerHTML=kv(T.mq_state_t,esc(mq.base)+"/state")+kv(T.mq_unlock_t,esc(mq.base)+"/unlock")+kv(T.mq_set_t,esc(mq.base)+"/set/…")}
-  $("ha_rows").innerHTML=kv(T.ha_name,"_sc64link._tcp")+kv(T.ha_id,esc(s.id||"—"))+kv(T.ha_old,esc(w.ip)+":"+s.bridge.port);
-  $("ha_add").href="https://my.home-assistant.io/redirect/config_flow_start/?domain=sc64_link";
-  $("up_rows").innerHTML=kv(T.up_have,c.image?T.rev+" "+c.image:T.up_none)+kv(T.up_run,c.menu?(c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"—")+(c.state?kv(T.up_state,esc(c.state)):"");
+  const sy=s.system;if(sy){$("sec_rows").innerHTML=kv(T.sec_state,sy.password?T.sec_on:T.sec_off);$("sec_clear").hidden=!sy.password;
+    for(const[id,v]of[["sec_bridge",sy.bridge],["led_on",sy.led]]){$(id).setAttribute("aria-checked",v);$(id).querySelector("em").textContent=v?T.on:T.off}}
+  $("up_rows").innerHTML=kv(T.up_have,c.image?T.rev+" "+c.image+(c.image===c.embedded?" · "+T.up_firmware:""):T.up_none)+kv(T.up_run,c.menu?(c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"—")+(c.state?kv(T.up_state,esc(c.state)):"");
   $("up_auto").setAttribute("aria-checked",c.auto);$("up_auto").querySelector("em").textContent=c.auto?T.on:T.off;
   $("sys_rows").innerHTML=kv(T.version,esc(s.version))+kv(T.uptime,dur(s.uptime))+kv(T.mem,s.memory.free+" KiB, PSRAM "+s.memory.psram+" KiB")+
     kv(T.reset,esc(T.resets[s.reset]||"#"+s.reset))+kv(T.frames,r.frames+(r.skipped?" (+"+r.skipped+")":""));
@@ -448,6 +470,7 @@ function send(path,blob,name){return new Promise((ok,no)=>{const f=new FormData(
   x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j):no(Object.assign(new Error(j.error||x.status),{status:x.status,reason:j.error||""}))};
   x.onerror=()=>no(new Error("network"));x.send(f)})}
 $("up_file").onchange=async e=>{for(const f of e.target.files){try{await send(join(cwd,f.name),f,f.name);toast(fmt(T.done_upload,f.name))}catch(err){toast(why(err),6000);break}}e.target.value="";list(cwd)};
+async function exitGame(){if(await ask(fmt(T.exit_ask,S.ra.game||S.console.title),undefined,T.exit_game,true)&&await menu({do:"exit"}))toast(T.exit_sent,8000)}
 async function menu(what){try{await api("menu?"+new URLSearchParams(what),{x:1});return true}catch(e){toast(why(e));return false}}
 
 // ROM header: title at 0x20, game code at 0x3B. v64 and n64 files are byte-swapped.
@@ -546,12 +569,20 @@ $("joinform").onsubmit=e=>{e.preventDefault();toast(T.joining,0);api("wifi",{ssi
 let mqFilled=false;
 $("mq_form").oninput=()=>mqFilled=true;      // typed before the first status arrived: leave it alone
 function mqFill(mq){mqFilled=true;$("mq_host").value=mq.host;$("mq_port").value=mq.port;$("mq_user").value=mq.user;$("mq_base").value=mq.base;$("mq_pass").value="";$("mq_pass").placeholder=mq.password?T.mq_kept:""}
-function mqSave(what){return api("mqtt",what).then(mq=>{if("host" in what)mqFill(mq);S.mqtt=mq;toast(T.saved);poll()}).catch(e=>toast(why(e)))}
+function mqSave(what){return api("mqtt",what).then(mq=>{if("host" in what||"port" in what)mqFill(mq);S.mqtt=mq;toast(T.saved);poll()}).catch(e=>toast(why(e)))}
+// Turning TLS on or off moves the port along when it is still the usual one for the other.
+$("mq_tls").onclick=()=>{const on=!S.mqtt.tls,what={tls:on?1:0};if(S.mqtt.port===(on?1883:8883))what.port=on?8883:1883;mqSave(what)};
+$("mq_ca_form").onsubmit=e=>{e.preventDefault();const ca=$("mq_ca").value.trim();if(ca)mqSave({ca}).then(()=>$("mq_ca").value="")};
+$("mq_ca_clear").onclick=()=>mqSave({ca:""});
+$("sec_form").onsubmit=async e=>{e.preventDefault();const password=$("sec_pass").value;if(!password||!await ask(T.sec_ask,undefined,T.sec_set))return;
+  api("system",{password}).then(()=>{$("sec_pass").value="";toast(T.sec_done,8000)}).catch(e=>toast(why(e)))};
+$("sec_clear").onclick=async()=>{if(await ask(T.sec_ask_clear,undefined,T.sec_clear,true))api("system",{password:""}).then(()=>toast(T.sec_done,8000)).catch(e=>toast(why(e)))};
+$("sec_bridge").onclick=()=>api("system",{bridge:S.system.bridge?0:1}).then(poll);$("led_on").onclick=()=>api("system",{led:S.system.led?0:1}).then(poll);
 $("mq_on").onclick=()=>mqSave({enabled:S.mqtt.enabled?0:1});$("mq_disc").onclick=()=>mqSave({discovery:S.mqtt.discovery?0:1});
 $("mq_form").onsubmit=e=>{e.preventDefault();const host=$("mq_host").value.trim(),what={host,port:$("mq_port").value.trim()||1883,user:$("mq_user").value.trim(),password:$("mq_pass").value,base:$("mq_base").value.trim()};
   if(host)what.enabled=1;mqSave(what)};
 $("up_auto").onclick=()=>api("menu?do=auto&on="+(S.console.auto?0:1),{x:1}).then(poll);
-$("up_rows").insertAdjacentHTML("afterend",`<div class="pad" style="padding:4px 12px 0"><div class="acts" style="margin-top:0">${btn("A","a",T.up_install,"up_install")}<label class="btn"><i class="c">C</i><span>${T.up_load}</span><input type="file" id="up_image" accept=".n64,.z64" hidden></label></div><p class="note">${T.up_note}</p></div>`);
+$("up_rows").insertAdjacentHTML("afterend",`<div class="pad" style="padding:4px 12px 0"><div class="acts" style="margin-top:0">${btn("A","a",T.up_install,"up_install")}<a class="btn plain" href="${API}/sc64menu.n64" download>${T.up_get}</a><label class="btn"><i class="c">C</i><span>${T.up_load}</span><input type="file" id="up_image" accept=".n64,.z64" hidden></label></div><p class="note">${T.up_note}</p></div>`);
 // A menu image is named sc64menu-revN.n64; the number is what the Link compares with the console's menu.
 $("up_image").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const m=f.name.match(/rev(\d+)/i),rev=m?m[1]:await ask(T.up_rev,"",T.apply);if(!rev)return;
   const d=new FormData();d.append("file",f,f.name);toast(fmt(T.uploading,f.name),0);try{await api("menu/image?revision="+q(rev),d);toast(T.saved);poll()}catch(err){toast(why(err),6000)}};
