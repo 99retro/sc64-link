@@ -67,8 +67,10 @@ menu restarted, leaving a game from the network (Mario Kart 64 and Vigilante 8, 
 left remotely eight times in a row after 12 to 150 seconds of play, the menu back and
 answering 2 to 6 seconds later; also from the Home Assistant button over MQTT), and the
 languages: the menu's Link screens captured from the console in all eight, the headline of
-the box read back from cart memory in all eight. **Not yet
-tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
+the box read back from cart memory in all eight; and logging out of and in to
+RetroAchievements with the keyboard on the TV, a wrong password refused and the right one
+accepted. **Not yet
+tried**: changing Wi-Fi
 network from the page, replacing a cover or the background on a real card (the same
 upload path as the rest), the light, the
 installer on the project page writing a board, the unlock box on a picture 640 pixels wide
