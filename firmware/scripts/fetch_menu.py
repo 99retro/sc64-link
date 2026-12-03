@@ -9,10 +9,11 @@ which is how a menu built locally gets in (echo N > menu/.revision).
 """
 import os
 import urllib.request
+import zlib
 
 Import("env")  # noqa: F821  (provided by PlatformIO)
 
-REVISION = 5
+REVISION = 6
 DIR = os.path.join(env.subst("$PROJECT_DIR"), "menu")  # noqa: F821
 IMAGE, STAMP = os.path.join(DIR, "sc64menu.n64"), os.path.join(DIR, ".revision")
 
@@ -26,4 +27,7 @@ if not (os.path.exists(IMAGE) and os.path.exists(STAMP) and open(STAMP).read().s
     with open(STAMP, "w") as out:
         out.write(str(REVISION))
 
-env.Append(CPPDEFINES=[("MENU_EMBEDDED_REVISION", REVISION)])  # noqa: F821
+# The image is pulled in by an assembler directive the build does not follow, so its checksum
+# goes into the flags: a different image then rebuilds what includes it.
+env.Append(CPPDEFINES=[("MENU_EMBEDDED_REVISION", REVISION),  # noqa: F821
+                       ("MENU_IMAGE_CRC", "0x%08X" % zlib.crc32(open(IMAGE, "rb").read()))])

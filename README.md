@@ -33,8 +33,10 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
   a box with the achievement's badge, name and description slides up from the bottom of
   the picture. Off until you turn it on. See [RetroAchievements](#retroachievements).
 - **Web interface**: `http://sc64link.local/` (or the Link's IP address), built to look
-  like the menu on the console; light and dark, English and Portuguese, made for a phone
-  first. See [Web interface](#web-interface).
+  like the menu on the console; light and dark, eight languages, made for a phone first.
+  See [Web interface](#web-interface).
+- **Eight languages**, on the TV too: English, Portuguese, Spanish, French, German, Italian,
+  Japanese and Simplified Chinese. See [Languages](#languages).
 - **Back to the menu from the network**: a button in the web interface (and an MQTT
   command) takes the console out of the running game and back to the cartridge's menu,
   as its reset button would. See [Leaving a game](#leaving-a-game).
@@ -61,15 +63,18 @@ Assistant, the password (every route refusing without it, an update over Wi-Fi r
 without it and accepted with it), the bridge's off switch, and the web interface on a real SD card: folders (an empty one included), a
 game's sheet with its cover, code and save file, the menu's settings, files read, written,
 renamed and deleted, a game opened and started on the console from the page's API, the
-menu restarted, and leaving a game from the network: Mario Kart 64 and Vigilante 8, each
-started and left remotely, the menu back and answering 3 to 6 seconds later (once from the
-API, once from the Home Assistant button over MQTT). **Not yet
+menu restarted, leaving a game from the network (Mario Kart 64 and Vigilante 8, started and
+left remotely eight times in a row after 12 to 150 seconds of play, the menu back and
+answering 2 to 6 seconds later; also from the Home Assistant button over MQTT), and the
+languages: the menu's Link screens captured from the console in all eight, the headline of
+the box read back from cart memory in all eight. **Not yet
 tried**: logging in to RetroAchievements with the keyboard on the TV, changing Wi-Fi
 network from the page, replacing a cover or the background on a real card (the same
 upload path as the rest), the light, the
 installer on the project page writing a board, the unlock box on a picture 640 pixels wide
-(drawn over Vigilante 8 with the game carrying on, but not yet looked at on the TV), and
-leaving games other than those two.
+(drawn over Vigilante 8 with the game carrying on, but not yet looked at on the TV),
+leaving games other than those two, and the translations read by a native speaker of each
+language.
 
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
 about 1.1 MiB/s, the ESP32-S3 host is full-speed only). A 1.8 MiB file uploaded through
@@ -99,6 +104,8 @@ work while the console is in its menu, not while a game runs.
 
 Working on it: `tools/dev_server.py` serves `firmware/web/index.html` from a computer and
 passes API calls on to a Link; `--storage DIR` makes a folder stand in for the SD card.
+`tools/check_ui.js` runs the page's script against a stub of the browser, which catches the
+typo that would leave a blank page on the Link.
 The page is packed into the firmware by `firmware/scripts/embed_ui.py`.
 
 ### HTTP API
@@ -110,7 +117,7 @@ unless a password is set; then HTTP Basic, user `sc64` (`curl -u sc64:PASSWORD .
 |---|---|
 | `GET /api/status` | State as JSON (cart, console, Wi-Fi, RetroAchievements, memory, log). `/api/status.txt` is the same as text. |
 | `GET /api/achievements` | The last game's achievements with badge URLs. |
-| `POST /api/ra` | `enable=0\|1`, `logout`, `label=`, `user=` with `password=` or `token=`, `popup=text` (test box), `watch=hex` (debug). |
+| `POST /api/ra` | `enable=0\|1`, `logout`, `label=` (empty: the standard headline in the TV's language), `user=` with `password=` or `token=`, `popup=title` (test box; `text=` for its last line, `unlock=1` for the headline of an unlock), `watch=hex` (debug). |
 | `GET /api/fs?path=/dir` | Directory listing. `POST` with `op=rm\|mkdir\|mv` (and `to=`). |
 | `GET /api/fs/file?path=` | A file; `offset=`, `length=` for a part. `POST` (multipart) writes it. |
 | `POST /api/menu?do=` | `restart`, `press&button=`, `launch&path=&start=1`, `install`, `auto&on=0\|1`, `exit` (leave the running game for the menu). |
@@ -121,7 +128,35 @@ unless a password is set; then HTTP Basic, user `sc64` (`curl -u sc64:PASSWORD .
 | `POST /api/backdrop`, `DELETE` | The picture behind the web interface. |
 | `POST /api/restart` | Restart the Link. |
 | `GET /api/mqtt`, `POST` with any of `enabled=`, `host=`, `port=`, `user=`, `password=`, `base=`, `discovery=`, `tls=`, `ca=` | MQTT settings and whether the broker is connected. What is left out stays as it is; an empty password keeps the stored one; neither it nor the certificate is sent back. |
-| `GET /api/system`, `POST` with any of `password=`, `bridge=0\|1`, `led=0\|1` | The password (empty removes it; the Link restarts), the sc64deployer bridge, the light. |
+| `GET /api/system`, `POST` with any of `password=`, `bridge=0\|1`, `led=0\|1`, `language=`, `demo=0\|1` | The password (empty removes it; the Link restarts), the sc64deployer bridge, the light, the language of the TV side (`en pt es fr de it ja zh`), and a screenshot mode in which the menu's screens name a made-up network, address and account until the next restart. |
+
+## Languages
+
+English, Português, Español, Français, Deutsch, Italiano, 日本語 and 简体中文, in three places
+that are set apart from each other:
+
+- **The web interface** follows the browser's language until another is picked at the top
+  of the page; the choice stays in that browser. Texts: `firmware/web/lang/<code>.json`.
+- **The TV**: the headline of the box that announces an unlock and the Link's screens in the
+  cartridge's menu use the language kept on the Link. Set it in the web interface (Trophies
+  > Language on the TV), with **L** on the menu's SC64 Link screen, or with
+  `POST /api/system` and `language=`. The rest of the cartridge's menu is in English, as
+  upstream, and so are the names and descriptions of achievements, which come from
+  RetroAchievements. A headline of your own (Trophies > First line of the box) replaces the
+  standard one in every language; leave it empty to follow the language.
+- **The project page** follows the browser too, with a picker at the top
+  (`docs/lang/<code>.json`, and pictures per language under `docs/img/<code>/`).
+
+The box is drawn with a 5 by 7 ASCII font, so the French, Japanese and Chinese headlines are
+small bitmaps (`firmware/scripts/make_headlines.py`, from Fusion Pixel Font). The menu's font
+has Japanese; for Chinese the fork carries a subset of Noto Sans SC with only the characters
+its screens use (`assets/fonts/make_link_fonts.py` there). `tools/check_lang.py` checks every
+translation against English: same keys, same placeholders, same markup.
+
+To add a language: copy `en.json` in both `lang` folders and translate it, add its code to
+`LANGUAGES` in `firmware/scripts/embed_ui.py`, `tools/dev_server.py` and `docs/index.html`,
+a headline in `make_headlines.py`, and a block of texts in the fork's
+`src/menu/views/link_lang.c`.
 
 ## MQTT
 
@@ -237,8 +272,11 @@ a few seconds later.
   the cartridge writes them to the SD card as usual.
 - Unlike a real reset, the console's video, sound and graphics chips are not reset, only
   silenced. If a game is caught in a state this does not cope with, the console stays on a
-  black screen and wants its power switch. It has worked each time it was tried (Mario
-  Kart 64 and Vigilante 8, a few seconds into each); `tools/check_leave.py` runs the routine
+  black screen and wants its power switch. That happened once, a minute into a Mario Kart
+  64 race, with a first version that halted the RSP in the middle of a task; the routine
+  now lets the RSP end its task and the RDP draw what it holds before it silences them,
+  and has since left Mario Kart 64 and Vigilante 8 eight times out of eight, after 12 to
+  150 seconds of play. Two games are not all games. `tools/check_leave.py` runs the routine
   in an emulated CPU.
 
 ## Security
@@ -280,8 +318,10 @@ on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
   the game puts on screen (`firmware/src/popup.cpp`). 16-bit video modes 320 or 640
   pixels wide, which is nearly every game; while it is up it costs the console about 3 ms
   per new frame (6 ms on 640, where every pixel is drawn twice as wide; on a 640 by 480
-  picture the box is half as tall and sits mid-screen). Its first line can be changed (Achievements tab), and "Show a test on the TV"
-  draws one without unlocking anything.
+  picture the box is half as tall and sits mid-screen). A line holds 33 characters; a longer
+  name or description ends at a word with "...". Its first line follows the language of the
+  TV side or can be your own (Trophies tab), and "Test box on the TV" draws one without
+  unlocking anything.
 - Debugging a set: `GET /api/ra/set` returns the achievement definitions as the server
   sent them, and `/api/ra?watch=<address>` (hex, as RetroAchievements writes it) follows
   that 32-bit value on every frame the Link evaluates: `/api/status.txt` then shows its

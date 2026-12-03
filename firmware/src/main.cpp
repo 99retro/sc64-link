@@ -39,11 +39,12 @@
 #include "cart.h"
 #include "json.h"
 #include "mqtt.h"
+#include "popup.h"
 #include "ra.h"
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.10.0";
+static const char *FW_VERSION = "0.11.0";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -79,6 +80,8 @@ static String web_password;                // empty: the web interface, its API 
 static volatile bool bridge_on = true;     // the sc64deployer bridge, which has no way to ask for a password
 static volatile bool led_on = true;
 static volatile bool restart_soon;
+static volatile bool demo;                 // for screenshots: the TV is told a made-up network and address (not remembered)
+static char tv_language[4] = "en";         // of what the Link shows on the TV: the box's headline, the menu's Link screens
 #ifndef LED_PIN
 #define LED_PIN 48                         // the RGB LED of the ESP32-S3 DevKitC-1 and its clones (38 on some)
 #endif
@@ -449,12 +452,34 @@ static void tell_menu(const String &text) {
 }
 
 // "link version|network|address|signal|clock_synced"
+// RetroAchievements for the menu's screen; in screenshot mode under a made-up account name.
+static String menu_ra_status() {
+    String state = ra_menu_status();            // enabled|user|...
+    int first = state.indexOf('|'), second = state.indexOf('|', first + 1);
+    if (demo && second > first && second > first + 1) state = state.substring(0, first + 1) + "player1" + state.substring(second);
+    return state;
+}
+
+// The language of the TV side. Remembered; false for one the Link does not have.
+static bool set_tv_language(const char *language) {
+    if (!popup_language(language)) return false;
+    strlcpy(tv_language, language, sizeof tv_language);
+    Preferences prefs;
+    prefs.begin("system");
+    prefs.putString("lang", tv_language);
+    return true;
+}
+
 // ponytail: '|' inside a network name breaks the fields; escape it if that ever shows up.
 static void answer_menu() {
     String network = provisioning ? String("SC64-Link (setup)") : WiFi.SSID();
     String address = provisioning ? String("192.168.4.1") : WiFi.localIP().toString();
+    if (demo) {
+        network = "Home";
+        address = "192.168.1.64";
+    }
     tell_menu(String("link ") + FW_VERSION + "|" + network + "|" + address + "|" + String(provisioning ? 0 : (int)WiFi.RSSI()) +
-              "|" + String(clock_synced ? 1 : 0));
+              "|" + String(clock_synced ? 1 : 0) + "|" + tv_language);
 }
 
 // The distinct networks in range, 8 at most.
@@ -527,6 +552,9 @@ static bool handle_menu_text(char *text) {
     char *pass;
     if (!strcmp(text, "link?")) {
         answer_menu();
+    } else if (!strncmp(text, "link-lang ", 10)) {          // chosen on the TV
+        set_tv_language(text + 10);
+        answer_menu();
     } else if (!strcmp(text, "link-scan")) {
         send_networks();
     } else if (!strncmp(text, "link-wifi\t", 10) && (pass = strchr(text + 10, '\t'))) {
@@ -549,7 +577,7 @@ static bool handle_menu_text(char *text) {
             } else if (strcmp(request, "?")) {
                 return false;
             }
-            tell_menu("link-ra " + ra_menu_status());
+            tell_menu("link-ra " + menu_ra_status());
         }
     } else {
         return false;
@@ -1064,14 +1092,15 @@ static void api_status() {
     send_json(s);
 }
 
-// RetroAchievements: any of enable=0|1, logout, label=, user= with password= (exchanged for
-// a token, which is what the Link keeps) or token=, popup=text (try the box on the TV),
-// watch=hex address (debug, see ra.h). Answers with the state.
+// RetroAchievements: any of enable=0|1, logout, label= (empty: the standard headline in the
+// TV's language), user= with password= (exchanged for a token, which is what the Link keeps)
+// or token=, popup=title (try the box on the TV; text= for its last line, unlock=1 to give it
+// the headline of an unlock), watch=hex address (debug, see ra.h). Answers with the state.
 static void api_ra() {
     if (web.hasArg("watch")) ra_watch(strtoul(web.arg("watch").c_str(), nullptr, 16));
-    if (web.hasArg("popup")) ra_popup(web.arg("popup"));
+    if (web.hasArg("popup")) ra_popup(web.arg("popup"), web.arg("text"), web.arg("unlock") == "1");
     if (web.hasArg("enable")) ra_enable(web.arg("enable") == "1");
-    if (web.arg("label").length()) ra_label(web.arg("label"));
+    if (web.hasArg("label")) ra_label(web.arg("label"));
     if (web.hasArg("logout")) {
         ra_logout();
     } else if (web.arg("user").length() && (web.arg("password").length() || web.arg("token").length())) {
@@ -1377,18 +1406,23 @@ static String mqtt_state() {
 
 static String system_json() {
     return String("{\"password\":") + json(web_password.length() > 0) + ",\"bridge\":" + json((bool)bridge_on) + ",\"led\":" +
-           json((bool)led_on) + "}";
+           json((bool)led_on) + ",\"language\":" + json(tv_language) + "}";
 }
 
-// GET: {"password": is one set, "bridge", "led"}. POST: any of password= (empty removes it; the
-// Link restarts, so that updates over Wi-Fi ask for it too), bridge=0|1 (the sc64deployer
-// bridge on port 9064, which cannot ask for a password), led=0|1.
+// GET: {"password": is one set, "bridge", "led", "language"}. POST: any of password= (empty
+// removes it; the Link restarts, so that updates over Wi-Fi ask for it too), bridge=0|1 (the
+// sc64deployer bridge on port 9064, which cannot ask for a password), led=0|1, language=
+// en|pt|es|fr|de|it|ja|zh (of what the Link shows on the TV: the headline of the unlock box
+// and the menu's Link screens; the web interface has its own, per browser), demo=0|1 (until
+// the next restart the menu's screens name a made-up network and address, for screenshots).
 static void api_system() {
     if (web.method() == HTTP_POST) {
         Preferences prefs;
         prefs.begin("system");
         if (web.hasArg("bridge")) prefs.putBool("bridge", bridge_on = web.arg("bridge") == "1");
         if (web.hasArg("led")) prefs.putBool("led", led_on = web.arg("led") == "1");
+        if (web.hasArg("demo")) demo = web.arg("demo") == "1";
+        if (web.hasArg("language") && !set_tv_language(web.arg("language").c_str())) return fs_fail("no such language");
         if (web.hasArg("password")) {
             web_password = web.arg("password");
             prefs.putString("pass", web_password);
@@ -1455,6 +1489,8 @@ void setup() {
         web_password = prefs.getString("pass", "");
         bridge_on = prefs.getBool("bridge", true);
         led_on = prefs.getBool("led", true);
+        String language = prefs.getString("lang", "en");
+        if (popup_language(language.c_str())) strlcpy(tv_language, language.c_str(), sizeof tv_language);
     }
     if (!LittleFS.begin(true)) logf("saves: filesystem unavailable");   // true = format on first use
     LittleFS.mkdir("/saves");

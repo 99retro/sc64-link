@@ -3,9 +3,10 @@
      It borrows the look of the menu on the console (N64FlashcartMenu): a framed screen, tabs
      across the top, lists with a highlight bar, an action bar at the bottom with the clock.
      Try it without flashing: tools/dev_server.py. -->
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:ICON">
@@ -29,7 +30,9 @@ html[data-theme=light]{
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--base);color:var(--ink);font:700 15px/1.35 var(--mono);-webkit-text-size-adjust:100%}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+select{width:100%;background:var(--field);border:2px solid var(--ink);border-radius:3px;padding:9px 10px;outline:0}
+select.tool{width:auto;max-width:9.5em;background:var(--tab);padding:6px 6px;font-size:12px;appearance:none;-webkit-appearance:none;text-align:center;cursor:pointer}
 button{cursor:pointer}
 [hidden]{display:none!important}
 
@@ -141,7 +144,7 @@ progress{width:100%;height:12px;accent-color:var(--green)}
     <!--LOGO-->
     <div class="who ol"><b>SC64 Link</b><span id="sub"></span></div>
     <button class="tool ol" id="theme" title="Light / dark"></button>
-    <button class="tool ol" id="lang"></button>
+    <select class="tool ol" id="lang" aria-label="Language"></select>
   </header>
   <nav class="tabs ol" role="tablist">
     <button role="tab" data-tab="home"></button><button role="tab" data-tab="games"></button><button role="tab" data-tab="trophies"></button>
@@ -172,7 +175,8 @@ progress{width:100%;height:12px;accent-color:var(--green)}
           <div class="acts"><button class="btn"><i class="a">A</i><span data-t="login"></span></button></div><p class="note" data-t="pass_note"></p>
         </form>
         <button class="sw" id="ra_on" role="switch"><span><span data-t="tracking"></span><small data-t="track_note"></small></span><em></em></button>
-        <div class="pad" style="padding-top:0"><label class="f" data-t="label" for="ra_label"></label><input type="text" id="ra_label" maxlength="33"></div>
+        <div class="pad" style="padding-top:0"><label class="f" data-t="label" for="ra_label"></label><input type="text" id="ra_label" maxlength="33"><p class="note" data-t="label_note"></p>
+          <label class="f" data-t="tv_lang" for="tv_lang"></label><select id="tv_lang"></select><p class="note" data-t="tv_lang_note"></p></div>
         <h2 id="t_head"></h2>
         <div class="list" id="t_list"></div>
       </div>
@@ -252,125 +256,21 @@ progress{width:100%;height:12px;accent-color:var(--green)}
 
 <script>
 "use strict";
-const L={
-en:{home:"Home",games:"Games",trophies:"Trophies",saves:"Saves",setup:"Setup",status:"Status",
- in_menu:"In the menu",in_menu_sub:"Pick a game on the console, or start one from the Games tab.",playing:"Playing",no_console:"No console",
- no_console_sub:"The cartridge is not answering. Is the Nintendo 64 on?",of:"of",unlocked:"achievements unlocked",
- cart:"Cartridge",fw:"firmware",wifi:"Wi-Fi",address:"Address",clock:"Cartridge clock",synced:"set from the network",notsynced:"not set yet",
- bridge:"Network bridge",sessions:"sessions",menu_rev:"Menu on the console",rev:"revision",not_link:"does not know the Link",no_answer:"not answering",
- restart_menu:"Restart the menu",exit_game:"Back to the menu",exit_ask:"Leave {0} and go back to the menu? Anything the game has not saved is lost, as with the reset button.",exit_sent:"Asked the console to go back to the menu…",
- mq_tls:"Encrypted connection (TLS)",mq_tls_note:"For a broker that listens with TLS, usually on port 8883.",mq_ca:"Certificate authority of the broker (PEM)",mq_ca_clear:"Use the public ones",mq_ca_kept:"One is stored. Paste another to replace it.",mq_ca_none:"Leave empty for a broker with a certificate from a public authority. For your own authority, paste its certificate here.",
- sec_title:"Security",sec_note:"Nothing here asks for a password until you set one. With a password, the web interface, its API and updates over Wi-Fi ask for it (user sc64).",sec_state:"Password",sec_on:"set",sec_off:"none",sec_pass:"New password",sec_set:"Set the password",sec_clear:"Remove it",
- sec_ask:"Set this password? The Link restarts and the browser will ask for it: user sc64.",sec_ask_clear:"Remove the password? The Link restarts.",sec_done:"Saved. The Link is restarting…",
- sec_bridge:"Bridge for sc64deployer",sec_bridge_note:"Port 9064 gives a computer the whole cartridge and cannot ask for a password. Turn it off if you do not use sc64deployer through the Link.",
- led:"Light on the board",led_note:"White in the menu, green during a game, gold for an achievement, red with no cartridge, blue while waiting for Wi-Fi setup.",
- up_firmware:"comes with this firmware",up_get:"Download the image",upload:"Upload",new_folder:"New folder",up:"Up",open:"Open",test_box:"Test box on the TV",
- need_menu:"The console is running a game. Its SD card can be managed when it is back in the menu.",
- need_console:"The console is not answering, so its SD card cannot be reached.",
- menu_silent:"The menu on the console is not answering. It may be starting, or it needs the menu that knows the Link (Setup, Menu updates).",empty:"Nothing here yet. Upload a game to this folder.",
- items:"items",dir:"DIR",play:"Play on the console",cover:"Change cover",cheats:"Cheats",save:"Save file",rename:"Rename",download:"Download",del:"Delete",
- edit:"Edit",set_bg:"Use as menu background",close:"Close",apply:"Save",no_cover:"No cover",rom_code:"Game code",size:"Size",
- confirm_del:"Delete “%s”? This cannot be undone.",new_name:"New name",folder_name:"Folder name",uploading:"Uploading %s",done_upload:"Uploaded %s",
- failed:"That did not work: %s",started:"Starting %s on the console",cheats_note:"One code per line: address, value, then a name. A line starting with “: ” is switched off. The menu applies them when cheats are on for the game.",
- save_none:"No save file for this game yet.",save_replace:"Replace",save_del:"Delete save",saved:"Saved.",
- account:"RetroAchievements account",acc_in:"Unlocks go to this account.",logout:"Log out",user:"User",pass:"Password",login:"Log in",
- pass_note:"The password is used once, to get a token. The Link keeps the token, not the password.",tracking:"Achievements in games",
- track_note:"Off: games run untouched. On: a small agent reads the game's memory once per frame.",label:"First line of the box shown on the TV",
- on:"On",off:"Off",last_game:"Last game",no_game:"No game tracked yet",no_ach:"Play a game with achievements on and its list shows up here.",pts:"pts",
- logging:"Logging in…",badlogin:"Could not log in. Check the user name and the password.",sent_box:"Sent to the TV. It shows over a running game.",
- s_link:"Copies kept by the Link",s_note:"When a game's save changes, the Link copies it to its own memory. The copy before that stays as .bak.",
- s_none:"No copies yet.",s_card:"Controller Pak dumps on the SD card",s_card_note:"Made on the console: Start, then Controller Pak manager. Game saves on the cartridge are in each game's sheet, in the Games tab.",
- s_card_none:"No dumps in /cpak_saves.",
- m_title:"Menu settings",m_save:"Save and restart the menu",m_note:"These are the settings of the menu on the console (its config.ini). They take effect when the menu restarts.",
- bg_title:"Background picture",bg_note:"Pick a picture and it becomes the background of the menu on the TV and of this page. It is cropped to 4:3.",
- bg_pick:"Choose a picture",bg_clear:"Back to the default",bg_done:"Background replaced. The menu shows it after restarting.",
- scan:"Search networks",net:"Network",connect:"Connect",searching:"Searching…",none:"No networks found.",joining:"Connecting, up to 15 seconds…",
- joined:"Connected and saved. New address: %s",joinfail:"Could not connect. The Link stays on the network it had.",
- w_note:"Changing network moves the Link, so this page may stop answering at this address. Only 2.4 GHz networks.",
- mq_note:"The Link publishes what the console is doing to an MQTT broker and takes commands from it, so anything that speaks MQTT can follow along: Home Assistant, Node-RED, openHAB, a script.",
- mq_on:"Publish to MQTT",mq_host:"Broker address",mq_port:"Port",mq_user:"User (if the broker asks for one)",mq_base:"Base topic",
- mq_disc:"Home Assistant discovery",mq_disc_note:"Announces the Link so its sensors, switch and unlock event show up in Home Assistant by themselves.",
- mq_off:"Off",mq_nohost:"No broker set",mq_ok:"Connected",mq_wait:"Connecting…",mq_kept:"saved; leave empty to keep",mq_state_t:"State",mq_unlock_t:"Unlocks",mq_set_t:"Commands",
- ha_note:"With MQTT on (above) and discovery left on, Home Assistant finds the Link through its own MQTT integration: sensors for the game and its achievements, an event for each unlock, switches and buttons. Nothing to install.",
-
- up_title:"Menu updates",up_have:"Image kept on the Link",up_none:"none",up_run:"Running on the console",up_state:"Last result",up_install:"Install it now",
- up_load:"Try another image",up_note:"The Link carries the menu it needs and puts it on the cartridge when the console's menu is older. Only the first time, on a cartridge whose menu does not know the Link, the image has to be copied to the SD card by hand as sc64menu.n64.",up_rev:"Revision number of this image",
- up_auto:"Keep the menu up to date",up_auto_note:"When the console's menu is older than the image the Link holds, the Link installs it and writes it to the SD card.",
- sys:"System",version:"Version",uptime:"Running for",mem:"Free memory",reset:"Last start",restart_link:"Restart the Link",log:"Log",
- resets:{1:"power on",3:"restart or update",4:"crash",5:"watchdog",6:"watchdog",7:"watchdog",9:"power dip"},
- confirm_restart:"Restart the Link now?",restarting:"Restarting…",frames:"Frames evaluated",cancel:"Cancel",
- m:{ra_mirror_enabled:["Achievements agent in games","Needed for RetroAchievements. Off, games start exactly as on a plain menu."],
-  soundfx_enabled:["Menu sound effects",""],bgm_enabled:["Menu music",""],rumble_enabled:["Rumble in the menu",""],
-  pal60:["PAL60 output","For PAL consoles playing NTSC games."],pal60_compatibility_mode:["PAL60 compatibility mode",""],
-  force_progressive_scan:["Progressive scan","A steadier picture on modern TVs."],show_protected_entries:["Show hidden files",""],
-  use_saves_folder:["Keep saves in a “saves” folder","Instead of next to each game."],show_saves_folder:["Show the saves folder",""],
-  show_save_files:["Show save files",""],show_cheat_files:["Show cheat files",""],show_rom_configuration_files:["Show per-game settings files",""],
-  autoload_rom_enabled:["Start the last game at power on",""],loading_progress_bar_enabled:["Loading progress bar",""],
-  reboot_rom_enabled:["Fast reboot (experimental)",""],wrap_file_list_scrolling:["Wrap around at the ends of a list",""]}},
-pt:{home:"Início",games:"Jogos",trophies:"Troféus",saves:"Saves",setup:"Ajustes",status:"Situação",
- in_menu:"No menu",in_menu_sub:"Escolha um jogo no console, ou abra um pela aba Jogos.",playing:"Jogando",no_console:"Sem console",
- no_console_sub:"O cartucho não está respondendo. O Nintendo 64 está ligado?",of:"de",unlocked:"conquistas desbloqueadas",
- cart:"Cartucho",fw:"firmware",wifi:"Wi-Fi",address:"Endereço",clock:"Relógio do cartucho",synced:"ajustado pela rede",notsynced:"ainda não ajustado",
- bridge:"Ponte de rede",sessions:"sessões",menu_rev:"Menu no console",rev:"revisão",not_link:"não conhece o Link",no_answer:"sem resposta",
- restart_menu:"Reiniciar o menu",exit_game:"Voltar ao menu",exit_ask:"Sair de {0} e voltar ao menu? O que o jogo não salvou se perde, como no botão de reset.",exit_sent:"Pedido enviado: o console está voltando ao menu…",
- mq_tls:"Conexão criptografada (TLS)",mq_tls_note:"Para broker que atende com TLS, normalmente na porta 8883.",mq_ca:"Autoridade certificadora do broker (PEM)",mq_ca_clear:"Usar as públicas",mq_ca_kept:"Há uma guardada. Cole outra para trocar.",mq_ca_none:"Deixe vazio para broker com certificado de autoridade pública. Para autoridade própria, cole o certificado dela aqui.",
- sec_title:"Segurança",sec_note:"Nada aqui pede senha até você definir uma. Com senha, a interface web, a API e a atualização por Wi-Fi passam a pedir (usuário sc64).",sec_state:"Senha",sec_on:"definida",sec_off:"nenhuma",sec_pass:"Nova senha",sec_set:"Definir a senha",sec_clear:"Remover",
- sec_ask:"Definir esta senha? O Link reinicia e o navegador vai pedir: usuário sc64.",sec_ask_clear:"Remover a senha? O Link reinicia.",sec_done:"Salvo. O Link está reiniciando…",
- sec_bridge:"Ponte para o sc64deployer",sec_bridge_note:"A porta 9064 entrega o cartucho inteiro a um computador e não tem como pedir senha. Desligue se você não usa o sc64deployer pelo Link.",
- led:"Luz da placa",led_note:"Branca no menu, verde durante o jogo, dourada numa conquista, vermelha sem cartucho, azul esperando a configuração do Wi-Fi.",
- up_firmware:"vem com este firmware",up_get:"Baixar a imagem",upload:"Enviar",new_folder:"Nova pasta",up:"Subir",open:"Abrir",test_box:"Testar aviso na TV",
- need_menu:"O console está rodando um jogo. O cartão SD pode ser gerenciado quando ele voltar ao menu.",
- need_console:"O console não está respondendo, então o cartão SD não pode ser acessado.",
- menu_silent:"O menu do console não está respondendo. Pode estar iniciando, ou falta o menu que conhece o Link (Ajustes, Atualização do menu).",empty:"Nada aqui ainda. Envie um jogo para esta pasta.",
- items:"itens",dir:"PASTA",play:"Jogar no console",cover:"Trocar capa",cheats:"Cheats",save:"Save do jogo",rename:"Renomear",download:"Baixar",del:"Apagar",
- edit:"Editar",set_bg:"Usar como fundo do menu",close:"Fechar",apply:"Salvar",no_cover:"Sem capa",rom_code:"Código do jogo",size:"Tamanho",
- confirm_del:"Apagar “%s”? Não dá para desfazer.",new_name:"Novo nome",folder_name:"Nome da pasta",uploading:"Enviando %s",done_upload:"%s enviado",
- failed:"Não deu certo: %s",started:"Abrindo %s no console",cheats_note:"Um código por linha: endereço, valor e um nome. Linha começando com “: ” fica desligada. O menu aplica quando os cheats estão ligados para o jogo.",
- save_none:"Este jogo ainda não tem save.",save_replace:"Substituir",save_del:"Apagar save",saved:"Salvo.",
- account:"Conta RetroAchievements",acc_in:"As conquistas vão para esta conta.",logout:"Sair",user:"Usuário",pass:"Senha",login:"Entrar",
- pass_note:"A senha é usada uma vez, para obter um token. O Link guarda o token, não a senha.",tracking:"Conquistas nos jogos",
- track_note:"Desligado: os jogos rodam sem interferência. Ligado: um pequeno agente lê a memória do jogo uma vez por quadro.",label:"Primeira linha do aviso que aparece na TV",
- on:"Ligado",off:"Desligado",last_game:"Último jogo",no_game:"Nenhum jogo acompanhado ainda",no_ach:"Jogue com as conquistas ligadas e a lista aparece aqui.",pts:"pts",
- logging:"Entrando…",badlogin:"Não foi possível entrar. Confira o usuário e a senha.",sent_box:"Enviado para a TV. Ele aparece por cima de um jogo rodando.",
- s_link:"Cópias guardadas pelo Link",s_note:"Quando o save de um jogo muda, o Link copia para a própria memória. A cópia anterior fica como .bak.",
- s_none:"Nenhuma cópia ainda.",s_card:"Cópias de Controller Pak no cartão SD",s_card_note:"Feitas no console: Start e depois Controller Pak manager. Os saves de cartucho ficam na ficha de cada jogo, na aba Jogos.",
- s_card_none:"Nenhuma cópia em /cpak_saves.",
- m_title:"Ajustes do menu",m_save:"Salvar e reiniciar o menu",m_note:"São os ajustes do menu do console (o config.ini dele). Passam a valer quando o menu reinicia.",
- bg_title:"Imagem de fundo",bg_note:"Escolha uma imagem e ela vira o fundo do menu na TV e desta página. Ela é recortada em 4:3.",
- bg_pick:"Escolher imagem",bg_clear:"Voltar ao padrão",bg_done:"Fundo trocado. O menu mostra depois de reiniciar.",
- scan:"Procurar redes",net:"Rede",connect:"Conectar",searching:"Procurando…",none:"Nenhuma rede encontrada.",joining:"Conectando, até 15 segundos…",
- joined:"Conectado e salvo. Novo endereço: %s",joinfail:"Não foi possível conectar. O Link continua na rede que tinha.",
- w_note:"Trocar de rede muda o Link de lugar; esta página pode parar de responder neste endereço. Só redes de 2,4 GHz.",
- mq_note:"O Link publica o que o console está fazendo em um broker MQTT e recebe comandos por ele. Qualquer coisa que fale MQTT acompanha: Home Assistant, Node-RED, openHAB, um script.",
- mq_on:"Publicar no MQTT",mq_host:"Endereço do broker",mq_port:"Porta",mq_user:"Usuário (se o broker pedir)",mq_base:"Tópico base",
- mq_disc:"Descoberta do Home Assistant",mq_disc_note:"Anuncia o Link para que os sensores, a chave e o evento de destrave apareçam sozinhos no Home Assistant.",
- mq_off:"Desligado",mq_nohost:"Sem broker definido",mq_ok:"Conectado",mq_wait:"Conectando…",mq_kept:"salva; deixe vazio para manter",mq_state_t:"Estado",mq_unlock_t:"Destraves",mq_set_t:"Comandos",
- ha_note:"Com o MQTT ligado (acima) e a descoberta ligada, o Home Assistant encontra o Link pela própria integração MQTT: sensores do jogo e das conquistas, um evento a cada destrave, chaves e botões. Nada para instalar.",
-
- up_title:"Atualização do menu",up_have:"Imagem guardada no Link",up_none:"nenhuma",up_run:"Rodando no console",up_state:"Último resultado",up_install:"Instalar agora",
- up_load:"Testar outra imagem",up_note:"O Link traz o menu de que precisa e coloca no cartucho quando o menu do console é mais antigo. Só na primeira vez, num cartucho cujo menu não conhece o Link, a imagem precisa ser copiada à mão para o cartão SD como sc64menu.n64.",up_rev:"Número da revisão desta imagem",
- up_auto:"Manter o menu atualizado",up_auto_note:"Quando o menu do console é mais antigo que a imagem guardada no Link, o Link instala e grava no cartão SD.",
- sys:"Sistema",version:"Versão",uptime:"Ligado há",mem:"Memória livre",reset:"Última partida",restart_link:"Reiniciar o Link",log:"Registro",
- resets:{1:"ligado na energia",3:"reinício ou atualização",4:"travamento",5:"watchdog",6:"watchdog",7:"watchdog",9:"queda de energia"},
- confirm_restart:"Reiniciar o Link agora?",restarting:"Reiniciando…",frames:"Quadros avaliados",cancel:"Cancelar",
- m:{ra_mirror_enabled:["Agente de conquistas nos jogos","Necessário para o RetroAchievements. Desligado, os jogos abrem como num menu comum."],
-  soundfx_enabled:["Efeitos sonoros do menu",""],bgm_enabled:["Música do menu",""],rumble_enabled:["Vibração no menu",""],
-  pal60:["Saída PAL60","Para consoles PAL rodando jogos NTSC."],pal60_compatibility_mode:["Modo de compatibilidade PAL60",""],
-  force_progressive_scan:["Varredura progressiva","Imagem mais estável em TVs modernas."],show_protected_entries:["Mostrar arquivos ocultos",""],
-  use_saves_folder:["Guardar saves numa pasta “saves”","Em vez de ao lado de cada jogo."],show_saves_folder:["Mostrar a pasta de saves",""],
-  show_save_files:["Mostrar arquivos de save",""],show_cheat_files:["Mostrar arquivos de cheats",""],show_rom_configuration_files:["Mostrar arquivos de ajustes por jogo",""],
-  autoload_rom_enabled:["Abrir o último jogo ao ligar",""],loading_progress_bar_enabled:["Barra de progresso ao carregar",""],
-  reboot_rom_enabled:["Reinício rápido (experimental)",""],wrap_file_list_scrolling:["Dar a volta no fim das listas",""]}}};
-
+// The texts, one object per language: web/lang/*.json, put here when the page is packed
+// (scripts/embed_ui.py) or served for development (tools/dev_server.py).
+const L=/*LANG*/{}/*LANG*/;
 const $=id=>document.getElementById(id),store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
-const pick=L[store("lang")]?store("lang"):(navigator.languages||[navigator.language||"en"]).some(l=>l.toLowerCase().startsWith("pt"))?"pt":"en",T=L[pick];
+// The language chosen here, else the first of the browser's that the page has, else English.
+const pick=L[store("lang")]?store("lang"):(navigator.languages||[navigator.language||"en"]).map(l=>l.toLowerCase().slice(0,2)).find(l=>L[l])||"en",T=L[pick];
+const said=text=>T.phrases[text]||text;      // what the Link says in English, in this language when it is a known phrase
 const fmt=(s,...a)=>s.replace(/%s/g,()=>a.shift());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const API=location.port==="8064"||location.protocol==="file:"?"":"";   // same origin; the dev server proxies
-document.documentElement.lang=pick==="pt"?"pt-BR":"en";
+document.documentElement.lang={pt:"pt-BR",zh:"zh-Hans"}[pick]||pick;
 document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T[e.dataset.t]);
 document.querySelectorAll(".tabs button").forEach(b=>b.textContent=T[b.dataset.tab]);
-$("lang").textContent=pick==="pt"?"EN":"PT";$("lang").onclick=()=>{store("lang",pick==="pt"?"en":"pt");location.reload()};
+$("lang").innerHTML=Object.keys(L).map(k=>`<option value="${k}"${k===pick?" selected":""}>${esc(L[k].language)}</option>`).join("");
+$("lang").onchange=()=>{store("lang",$("lang").value);location.reload()};
 
 // ---- theme: the system's until the button is used
 const themes=["dark","light"];let theme=themes.includes(store("theme"))?store("theme"):matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
@@ -388,7 +288,7 @@ const bytes=n=>n<1000?n+" B":n<1e6?Math.round(n/1e3)+" kB":n<1e9?(n/1e6).toFixed
 const dur=s=>s<60?s+" s":s<3600?Math.floor(s/60)+" min":Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min";
 const ext=n=>(n.includes(".")?n.split(".").pop():"").toLowerCase();
 const ROM=["z64","n64","v64","ndd","gb","gbc","nes","sfc","smc","sms","gg","chf"],N64=["z64","n64","v64"],PIC=["png","jpg","jpeg"],TXT=["ini","txt","cht"];
-const why=e=>e.status===503?(!S||!S.cart.ready?T.need_console:S.console.menu?T.menu_silent:T.need_menu):fmt(T.failed,e.reason||e.message);
+const why=e=>e.status===503?(!S||!S.cart.ready?T.need_console:S.console.menu?T.menu_silent:T.need_menu):fmt(T.failed,said(e.reason||e.message));
 const btn=(key,cls,label,id)=>`<button class="btn" ${id?`id="${id}"`:""}><i class="${cls}">${key}</i><span>${esc(label)}</span></button>`;
 const kv=(k,v,cls)=>`<div class="row kv"><span class="n">${esc(k)}</span><span class="v ${cls||""}">${v}</span></div>`;
 let S=null,tab="home";
@@ -422,24 +322,25 @@ function render(){const s=S,r=s.ra,w=s.wifi,c=s.console;
     kv(T.wifi,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm"),kv(T.address,esc(w.ip)+" / "+esc(w.host)),
     kv(T.clock,(s.time||"—")+", "+(s.clock?T.synced:T.notsynced)),kv(T.bridge,esc(w.ip)+":"+s.bridge.port+", "+s.bridge.sessions+" "+T.sessions),
     c.menu?kv(T.menu_rev,c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"",
-    r.last_unlock?kv(T.trophies,esc(r.last_unlock)):""].join("");
+    r.unlock&&r.unlock.count?kv(T.trophies,esc(r.unlock.title)+" ("+r.unlock.points+" "+T.pts+")"):""].join("");
   // trophies
   $("t_game").textContent=r.game||T.no_game;$("t_bar").style.width=pct+"%";$("t_count").textContent=count;$("t_head").textContent=r.game?r.game:T.last_game;
   $("t_in").hidden=!r.user;$("t_out").hidden=!!r.user;$("t_user").textContent=r.user;
   $("ra_on").setAttribute("aria-checked",r.enabled);$("ra_on").querySelector("em").textContent=r.enabled?T.on:T.off;
   if(document.activeElement!==$("ra_label")&&!labelDirty)$("ra_label").value=r.label;
+  $("ra_label").placeholder=r.label_default||"";if(s.system&&document.activeElement!==$("tv_lang"))$("tv_lang").value=s.system.language;
   if(r.login===2&&Date.now()-loginAt>1500&&loginAt){loginAt=0;toast(T.badlogin,6000)}
   if(tab==="trophies")trophies(false);
   // setup, the parts that come with the status
   $("w_now").innerHTML=kv(T.net,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm")+kv(T.address,esc(w.ip)+" / "+esc(w.host));
   const mq=s.mqtt;if(mq){if(!mqFilled)mqFill(mq);
     const sw=(id,v)=>{$(id).setAttribute("aria-checked",v);$(id).querySelector("em").textContent=v?T.on:T.off};sw("mq_on",mq.enabled);sw("mq_disc",mq.discovery);
-    $("mq_state").textContent=!mq.enabled?T.mq_off:!mq.host?T.mq_nohost:mq.connected?T.mq_ok+" · "+mq.host+(mq.tls?" · TLS":""):mq.error||T.mq_wait;
+    $("mq_state").textContent=!mq.enabled?T.mq_off:!mq.host?T.mq_nohost:mq.connected?T.mq_ok+" · "+mq.host+(mq.tls?" · TLS":""):said(mq.error)||T.mq_wait;
     sw("mq_tls",mq.tls);$("mq_ca_form").hidden=!mq.tls;$("mq_ca").placeholder=mq.ca?T.mq_ca_kept:T.mq_ca_none;$("mq_ca_clear").hidden=!mq.ca;
     $("mq_rows").innerHTML=kv(T.mq_state_t,esc(mq.base)+"/state")+kv(T.mq_unlock_t,esc(mq.base)+"/unlock")+kv(T.mq_set_t,esc(mq.base)+"/set/…")}
   const sy=s.system;if(sy){$("sec_rows").innerHTML=kv(T.sec_state,sy.password?T.sec_on:T.sec_off);$("sec_clear").hidden=!sy.password;
     for(const[id,v]of[["sec_bridge",sy.bridge],["led_on",sy.led]]){$(id).setAttribute("aria-checked",v);$(id).querySelector("em").textContent=v?T.on:T.off}}
-  $("up_rows").innerHTML=kv(T.up_have,c.image?T.rev+" "+c.image+(c.image===c.embedded?" · "+T.up_firmware:""):T.up_none)+kv(T.up_run,c.menu?(c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"—")+(c.state?kv(T.up_state,esc(c.state)):"");
+  $("up_rows").innerHTML=kv(T.up_have,c.image?T.rev+" "+c.image+(c.image===c.embedded?" · "+T.up_firmware:""):T.up_none)+kv(T.up_run,c.menu?(c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"—")+(c.state?kv(T.up_state,esc(said(c.state))):"");
   $("up_auto").setAttribute("aria-checked",c.auto);$("up_auto").querySelector("em").textContent=c.auto?T.on:T.off;
   $("sys_rows").innerHTML=kv(T.version,esc(s.version))+kv(T.uptime,dur(s.uptime))+kv(T.mem,s.memory.free+" KiB, PSRAM "+s.memory.psram+" KiB")+
     kv(T.reset,esc(T.resets[s.reset]||"#"+s.reset))+kv(T.frames,r.frames+(r.skipped?" (+"+r.skipped+")":""));
@@ -537,6 +438,8 @@ function trophies(force){if(!S)return;const key=S.ra.game+"|"+S.ra.unlocked;if(!
     $("t_list").innerHTML=items.length?items.map(x=>`<div class="row${x.u?"":" locked"}">${x.b?`<img loading="lazy" alt="" src="${esc(x.b)}">`:""}<span class="n wrap">${esc(x.t)}<small>${esc(x.d)}</small></span><span class="v">${x.p} ${T.pts}</span></div>`).join(""):`<div class="empty">${T.no_ach}</div>`}).catch(()=>{achKey=""})}
 $("t_out").onsubmit=e=>{e.preventDefault();loginAt=Date.now();toast(T.logging);api("ra",{user:$("ra_user").value.trim(),password:$("ra_pass").value}).then(()=>{$("ra_pass").value="";poll()})};
 $("ra_on").onclick=()=>api("ra",{enable:S&&S.ra.enabled?0:1}).then(r=>{S.ra=r;render()});
+$("tv_lang").innerHTML=Object.keys(L).map(k=>`<option value="${k}">${esc(L[k].language)}</option>`).join("");
+$("tv_lang").onchange=()=>api("system",{language:$("tv_lang").value}).then(()=>{toast(T.saved);poll()}).catch(e=>toast(why(e)));
 $("ra_label").oninput=()=>labelDirty=true;$("ra_label").onchange=()=>api("ra",{label:$("ra_label").value}).then(()=>{labelDirty=false;toast(T.saved)});
 $("t_in").insertAdjacentHTML("beforeend",`<div class="acts">${btn("S","s",T.logout,"logout")}</div>`);$("logout").onclick=()=>api("ra",{logout:1}).then(poll);
 

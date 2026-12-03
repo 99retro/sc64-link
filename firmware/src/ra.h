@@ -20,12 +20,14 @@ String ra_status();
 // changed. Calling it again starts over. 0xFFFFFFFF stops.
 void ra_watch(uint32_t address);
 
-// Draw a box with this text over the running game, the way an unlock is announced. For
-// trying the overlay out without earning anything.
-void ra_popup(const String &text);
+// Draw a box with this title over the running game, the way an unlock is announced. For
+// trying the overlay out without earning anything. text: its last line (the game's name when
+// empty). as_unlock: under the headline an unlock gets, instead of "SC64 LINK".
+void ra_popup(const String &title, const String &text = "", bool as_unlock = false);
 
-// First line of the box that announces an unlock ("ACHIEVEMENT UNLOCKED" unless set, at
-// most 33 characters, ASCII). Remembered.
+// First line of the box that announces an unlock: your own (at most 33 characters, ASCII),
+// or empty for the standard one in the language of the TV side (see popup_language).
+// Remembered.
 void ra_label(const String &label);
 
 // For the menu on the console (N64FlashcartMenu fork, usb_comm.c):

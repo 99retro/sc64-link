@@ -14,9 +14,13 @@
  *                                 bootloader's IPL3 to DMEM and enter it with the registers
  *                                 the PIF leaves after a reset
  *
- * What a real reset does and this cannot: reset the RCP. So the RSP is halted, the RDP is
- * given time to finish what it holds, sound and picture are turned off and every interrupt
- * is masked by hand. RDRAM is left as it is (reset type "NMI"), like after the button.
+ * What a real reset does and this cannot: reset the RCP. So it is brought to rest instead.
+ * With the game's interrupts masked nothing new is started: the RSP is given time to end
+ * the task it is running (halting it half way leaves the RDP holding half a command, and
+ * the menu then hangs at its first drawing: seen on a console, a minute into a race), the
+ * RDP time to draw what it was handed, then sound and picture are turned off and every
+ * interrupt is cleared and masked by hand. RDRAM is left as it is (reset type "NMI"), like
+ * after the button.
  *
  * Position independent. Built by scripts/build_leave.sh into src/leave_stub.h.
  * Register values and order follow SummerCart64 sw/bootloader/src/boot.c and reboot.S.
@@ -36,7 +40,23 @@ leave_start:
     ori   $t1, $zero, 0x0555
     sw    $t1, 0x0C($t0)            /* MI_MASK: every interrupt off */
 
-    lui   $t0, 0xA404
+    lui   $t0, 0xA404               /* (the waits from here on give up after a while) */
+    lui   $t2, 0x0002
+0:  lw    $t1, 0x10($t0)            /* SP_STATUS: let the RSP end its task and halt by itself */
+    andi  $t1, $t1, 1
+    bnez  $t1, 1f
+     addiu $t2, $t2, -1
+    bnez  $t2, 0b
+     nop
+1:  lui   $t0, 0xA410
+    lui   $t2, 0x0002
+4:  lw    $t1, 0x0C($t0)            /* DPC_STATUS: and the RDP draw all it was given */
+    andi  $t1, $t1, 0x0160          /* DMA busy, command busy, pipe busy */
+    beqz  $t1, 5f
+     addiu $t2, $t2, -1
+    bnez  $t2, 4b
+     nop
+5:  lui   $t0, 0xA404
     lui   $t1, 0x00AA
     ori   $t1, $t1, 0xAAAE
     sw    $t1, 0x10($t0)            /* SP_STATUS: halt; clear break, single step, interrupt, signals */
@@ -51,7 +71,7 @@ leave_start:
     sw    $zero, 0x08($t0)          /* AI_CONTROL: stop playing */
     sw    $zero, 0x0C($t0)          /* AI_STATUS: clear its interrupt */
 
-    lui   $t0, 0xA480               /* (the waits from here on give up after a while) */
+    lui   $t0, 0xA480
     lui   $t2, 0x0001
 2:  lw    $t1, 0x18($t0)            /* SI_STATUS: a controller read in flight */
     andi  $t1, $t1, 3
@@ -62,14 +82,9 @@ leave_start:
 3:  sw    $zero, 0x18($t0)          /* clear its interrupt */
 
     lui   $t0, 0xA410
-    lui   $t2, 0x0001
-4:  lw    $t1, 0x0C($t0)            /* DPC_STATUS: let the RDP finish what it was given */
-    andi  $t1, $t1, 0x0160          /* DMA busy, command busy, pipe busy */
-    beqz  $t1, 5f
-     addiu $t2, $t2, -1
-    bnez  $t2, 4b
-     nop
-5:  lui   $t0, 0xA430
+    ori   $t1, $zero, 0x0015
+    sw    $t1, 0x0C($t0)            /* DPC_STATUS: commands from RDRAM, not frozen, not flushing */
+    lui   $t0, 0xA430
     ori   $t1, $zero, 0x0800
     sw    $t1, 0x00($t0)            /* MI_MODE: clear the RDP's interrupt, which has no other switch */
 

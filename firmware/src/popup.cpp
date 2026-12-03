@@ -19,6 +19,7 @@
 #include <new>
 
 #include "cart.h"
+#include "headlines.h"
 #include "popup.h"
 
 static const uint32_t MIRROR_BASE = 0x03800000, CB_OVERLAY = 0x800, CB_ROWS = 0x900, CB_PIXELS = 0x20000;
@@ -41,6 +42,26 @@ struct Item {
 };
 static QueueHandle_t queue;
 static volatile bool cancelled;
+static const Headline *volatile headline = &HEADLINES[0];     // of the language in use
+
+bool popup_language(const char *language) {
+    for (const Headline &h : HEADLINES) {
+        if (!strcmp(h.language, language)) {
+            headline = &h;
+            return true;
+        }
+    }
+    return false;
+}
+
+const char *popup_default_headline() { return headline->shown; }
+
+bool popup_is_default_headline(const char *text) {
+    for (const Headline &h : HEADLINES) {
+        if (!strcmp(h.shown, text)) return true;
+    }
+    return false;
+}
 
 static void put32(uint8_t *p, uint32_t v) {
     p[0] = v >> 24;
@@ -171,6 +192,16 @@ static String ascii(const char *utf8) {
     return out;
 }
 
+// What fits on one line of the box: the text, or its start up to a word's end and "...".
+static String fit(const String &text, int chars) {
+    if ((int)text.length() <= chars) return text;
+    int cut = chars - 3, space = text.lastIndexOf(' ', cut);
+    if (space >= chars / 2) cut = space;
+    String out = text.substring(0, cut);
+    out.trim();
+    return out + "...";
+}
+
 static bool render(const Item &item, uint8_t *pixels, int scale) {
     static uint16_t badge[BADGE * BADGE];
     const int TEXT_X = BADGE + 5, CHARS = (WIDTH - TEXT_X - 4) / 6;      // 6 pixels per character
@@ -185,14 +216,19 @@ static bool render(const Item &item, uint8_t *pixels, int scale) {
     }
     canvas.setTextWrap(false);
     canvas.setTextColor(GOLD);
-    canvas.setCursor(TEXT_X, 3);
-    canvas.print(ascii(item.headline).substring(0, CHARS));
+    const Headline *standard = item.headline[0] ? nullptr : headline;      // no headline given: the language's own
+    if (standard && !standard->text) {
+        canvas.drawBitmap(TEXT_X, 1, standard->bits, standard->width, standard->height, GOLD);
+    } else {
+        canvas.setCursor(TEXT_X, 3);
+        canvas.print(fit(ascii(standard ? standard->text : item.headline), CHARS));
+    }
     canvas.setTextColor(WHITE);
     canvas.setCursor(TEXT_X, 12);
-    canvas.print(ascii(item.title).substring(0, CHARS));
+    canvas.print(fit(ascii(item.title), CHARS));
     canvas.setTextColor(GREY);
     canvas.setCursor(TEXT_X, 21);
-    canvas.print(ascii(item.text).substring(0, CHARS));
+    canvas.print(fit(ascii(item.text), CHARS));
     // The N64 frame buffer is big-endian RGBA5551.
     const uint16_t *source = canvas.getBuffer();
     for (int i = 0; i < WIDTH * HEIGHT; i++) {

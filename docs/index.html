@@ -8,14 +8,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>SC64 Link: Wi-Fi and RetroAchievements for the SummerCart64</title>
+<title data-i="t001">SC64 Link: Wi-Fi and RetroAchievements for the SummerCart64</title>
 <meta name="description" content="SC64 Link is an ESP32-S3 board on the USB port of a SummerCart64. It puts the Nintendo 64 flash cartridge on Wi-Fi: RetroAchievements on real hardware, a web interface, save copies and a network bridge.">
 <meta property="og:title" content="SC64 Link">
 <meta property="og:description" content="An ESP32-S3 on the USB port of a SummerCart64: RetroAchievements on a real Nintendo 64, and the cartridge reachable from a phone.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hudsonbrendon.github.io/sc64-link/img/web-home-desktop.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
+// The language: ?lang=, else the one chosen here before, else the browser's, else English.
+// English is the page as written; any other is lang/<code>.json laid over it.
+var LANGUAGES={en:"English",pt:"Português",es:"Español",fr:"Français",de:"Deutsch",it:"Italiano",ja:"日本語",zh:"简体中文"},LANGUAGE="en";
+try{var q=new URLSearchParams(location.search).get("lang"),s=localStorage.getItem("lang");
+  LANGUAGE=LANGUAGES[q]?q:LANGUAGES[s]?s:(navigator.languages||[navigator.language||"en"]).map(function(l){return l.toLowerCase().slice(0,2)}).filter(function(l){return LANGUAGES[l]})[0]||"en"}catch(e){}
+// A language of the page's own is not for the browser to translate again.
+if(LANGUAGE!=="en"){var r=document.documentElement;r.lang={pt:"pt-BR",zh:"zh-Hans"}[LANGUAGE]||LANGUAGE;r.setAttribute("translate","no");r.classList.add("wait")}</script>
 <style>
 :root{
   --green:#3fa144;--blue:#383880;--yellow:#f1ab00;--red:#c40027;
@@ -152,6 +159,9 @@ dl{margin:0;padding:4px 0}
 /* Actions wear the controller's buttons, as the menu's bottom bar does. */
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:6px 11px 6px 7px;font-size:13.5px;text-decoration:none;color:var(--ink);min-height:38px}
 .btn:hover{background:var(--hl)}
+/* While another language is being fetched: nothing in English flashes by. */
+html.wait body{visibility:hidden}
+select.tool{font:inherit;font-size:12px;color:var(--ink);appearance:none;-webkit-appearance:none;text-align:center;cursor:pointer;max-width:9.5em}
 button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
 .install{margin:8px 0}.install small{margin-top:6px}
 .btn i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;text-shadow:none;border:2px solid rgba(0,0,0,.35)}
@@ -218,16 +228,17 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <polygon fill="#c40027" points="197.10,161.40 203.10,159.79 209.10,171.19 209.10,158.19 215.10,156.58 215.10,180.58 209.10,182.19 203.10,170.79 203.10,183.79 197.10,185.40"/>
     <polygon fill="#c40027" points="222.10,154.70 228.10,153.10 228.10,162.10 234.10,151.49 240.10,149.88 232.60,163.39 240.10,173.88 234.10,175.49 228.10,167.60 228.10,177.10 222.10,178.70"/>
   </svg>
-  <div class="who ol"><b>SC64 Link</b><span>Wi-Fi for the SummerCart64</span></div>
+  <div class="who ol"><b data-i="t002">SC64 Link</b><span data-i="t003">Wi-Fi for the SummerCart64</span></div>
+  <select class="tool" id="lang" aria-label="Language" translate="no" hidden></select>
   <button class="tool" id="theme" type="button" hidden></button>
 </header>
 
 <nav class="tabs ol" aria-label="Sections">
-  <a href="#tv">TV</a>
-  <a href="#web">Web</a>
-  <a href="#more">More</a>
-  <a href="#build">Build</a>
-  <a href="#limits">Limits</a>
+  <a href="#tv" data-i="t004">TV</a>
+  <a href="#web" data-i="t005">Web</a>
+  <a href="#more" data-i="t006">More</a>
+  <a href="#build" data-i="t007">Build</a>
+  <a href="#limits" data-i="t008">Limits</a>
 </nav>
 
 <main>
@@ -235,198 +246,198 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
 <div class="hero">
   <section class="tv" aria-labelledby="headline">
     <div class="pic">
-      <h1 class="ol" id="headline">An achievement box rises over the game, on a real Nintendo 64.</h1>
-      <p class="lede">SC64 Link is a small ESP32-S3 board on the USB port of a SummerCart64, the open-source Nintendo 64 flash cartridge. It puts the cartridge on your Wi-Fi, checks RetroAchievements while you play on the console, and lets you manage games, saves and settings from a phone.</p>
+      <h1 class="ol" id="headline" data-i="t009">An achievement box rises over the game, on a real Nintendo 64.</h1>
+      <p class="lede" data-i="t010">SC64 Link is a small ESP32-S3 board on the USB port of a SummerCart64, the open-source Nintendo 64 flash cartridge. It puts the cartridge on your Wi-Fi, checks RetroAchievements while you play on the console, and lets you manage games, saves and settings from a phone.</p>
       <div class="osd first" id="osd">
-        <img src="img/tv-unlock-box.png" width="720" height="96" alt="The unlock box as drawn on the TV: an achievement badge, the title SC64 LINK, a line of test text and the game's name, Mario Kart 64.">
+        <img data-i-alt="a01" data-l10n src="img/tv-unlock-box.png" width="720" height="96" alt="The unlock box as drawn on the TV: a badge, the headline ACHIEVEMENT UNLOCKED, the achievement's name and its description.">
       </div>
     </div>
     <div class="strip">
-      <p>This is the real box, 720 by 96 pixels, as the Link draws it over the picture. Here it carries test text.</p>
-      <button class="btn" id="replay" type="button" hidden><i class="c" aria-hidden="true">C</i>Slide it up again</button>
+      <p data-i="t011">This is the real box, 720 by 96 pixels, as the Link draws it over the picture.</p>
+      <button class="btn" id="replay" type="button" hidden data-i="t012"><i class="c" aria-hidden="true">C</i>Slide it up again</button>
     </div>
   </section>
   <figure class="phone">
-    <img src="img/web-home-600.webp" width="600" height="1200" alt="The web interface on a phone. Tabs: Home, Games, Trophies, Saves, Setup. The Home tab shows the game being played, 5 of 72 achievements unlocked, and the status of the cartridge, Wi-Fi, clock and network bridge.">
-    <figcaption class="ol">The cartridge, from a phone</figcaption>
+    <img data-i-alt="a02" data-l10n src="img/web-home-600.webp" width="600" height="1200" alt="The web interface on a phone. Tabs: Home, Games, Trophies, Saves, Setup. The Home tab shows the game being played, 5 of 72 achievements unlocked, and the status of the cartridge, Wi-Fi, clock and network bridge.">
+    <figcaption class="ol" data-i="t013">The cartridge, from a phone</figcaption>
   </figure>
 </div>
 
 <section class="panel" aria-label="How it connects">
   <div class="pad">
     <ul class="chain">
-      <li><span>Nintendo 64</span></li>
-      <li data-by="cartridge slot"><span>SummerCart64</span></li>
-      <li data-by="USB" class="me"><span>SC64 Link<small>ESP32-S3</small></span></li>
-      <li data-by="Wi-Fi"><span>Phone, computer, home automation<small>browser, MQTT, sc64deployer</small></span></li>
+      <li><span data-i="t014">Nintendo 64</span></li>
+      <li data-by="cartridge slot" data-i-by="by_slot"><span data-i="t015">SummerCart64</span></li>
+      <li data-by="USB" class="me"><span data-i="t016">SC64 Link<small>ESP32-S3</small></span></li>
+      <li data-by="Wi-Fi"><span data-i="t017">Phone, computer, home automation<small>browser, MQTT, sc64deployer</small></span></li>
     </ul>
-    <p>The Link is the cartridge's USB host, so no computer stays attached. It was inspired by the sd2snes+ Link for the SNES.</p>
+    <p data-i="t018">The Link is the cartridge's USB host, so no computer stays attached. It was inspired by the sd2snes+ Link for the SNES.</p>
   </div>
 </section>
 
 <section class="panel" id="tv">
-  <h2 class="ol">On the TV</h2>
+  <h2 class="ol" data-i="t019">On the TV</h2>
   <div class="pad">
-    <p>With the patched menu, a fork of <a href="https://github.com/Polprzewodnikowy/N64FlashcartMenu">N64FlashcartMenu</a>, the menu on the console gains an SC64 Link screen: the Link's status, Wi-Fi setup with an on-screen keyboard, and a RetroAchievements screen with your account, the on/off switch, login and the list of achievements.</p>
+    <p data-i="t020">With the patched menu, a fork of <a href="https://github.com/Polprzewodnikowy/N64FlashcartMenu">N64FlashcartMenu</a>, the menu on the console gains an SC64 Link screen: the Link's status, Wi-Fi setup with an on-screen keyboard, and a RetroAchievements screen with your account, the on/off switch, login and the list of achievements.</p>
     <div class="pair gap">
       <figure>
-        <img src="img/tv-link.webp" width="640" height="480" loading="lazy" decoding="async" alt="The SC64 Link screen on the TV: status connected with the firmware version, Wi-Fi network, address and signal, clock set from the network. Bottom bar: A Wi-Fi setup, B Back.">
-        <figcaption>Status<small>Captured from the menu on the console.</small></figcaption>
+        <img data-i-alt="a03" data-l10n src="img/tv-link.webp" width="640" height="480" loading="lazy" decoding="async" alt="The SC64 Link screen on the TV: status connected with the firmware version, Wi-Fi network, address and signal, clock set from the network. Bottom bar: A Wi-Fi setup, B Back.">
+        <figcaption data-i="t021">Status<small>Captured from the menu on the console.</small></figcaption>
       </figure>
       <figure>
-        <img src="img/tv-retroachievements.webp" width="640" height="480" loading="lazy" decoding="async" alt="The RetroAchievements screen on the TV: the account, achievements in games on, the last game and its unlocked count. Bottom bar: A Turn off, B Back, Start Log out.">
-        <figcaption>RetroAchievements<small>Account, on or off, the last game.</small></figcaption>
+        <img data-i-alt="a04" data-l10n src="img/tv-retroachievements.webp" width="640" height="480" loading="lazy" decoding="async" alt="The RetroAchievements screen on the TV: the account, achievements in games on, the last game and its unlocked count. Bottom bar: A Turn off, B Back, Start Log out.">
+        <figcaption data-i="t022">RetroAchievements<small>Account, on or off, the last game.</small></figcaption>
       </figure>
     </div>
   </div>
 
-  <h3 class="ol">RetroAchievements on real hardware</h3>
+  <h3 class="ol" data-i="t023">RetroAchievements on real hardware</h3>
   <ol class="steps">
-    <li><b>The menu installs a tiny agent with the game.</b></li>
-    <li><b>Once per frame, the agent copies a few bytes.</b><small>Only the bytes of memory the achievement set reads, copied into cartridge memory.</small></li>
-    <li><b>The Link runs rcheevos on those bytes.</b><small><a href="https://github.com/RetroAchievements/rcheevos">rcheevos</a> is the <a href="https://retroachievements.org">RetroAchievements</a> runtime.</small></li>
-    <li><b>Something unlocks, and the box slides up.</b><small>The achievement's badge, name and description, drawn over the running game on the TV.</small></li>
+    <li><b data-i="t024">The menu installs a tiny agent with the game.</b></li>
+    <li><b data-i="t025">Once per frame, the agent copies a few bytes.</b><small data-i="t026">Only the bytes of memory the achievement set reads, copied into cartridge memory.</small></li>
+    <li><b data-i="t027">The Link runs rcheevos on those bytes.</b><small data-i="t028"><a href="https://github.com/RetroAchievements/rcheevos">rcheevos</a> is the <a href="https://retroachievements.org">RetroAchievements</a> runtime.</small></li>
+    <li><b data-i="t029">Something unlocks, and the box slides up.</b><small data-i="t030">The achievement's badge, name and description, drawn over the running game on the TV.</small></li>
   </ol>
   <dl>
-    <div class="row kv"><dt>Mode</dt><dd>Softcore only</dd></div>
-    <div class="row kv"><dt>Default</dt><dd>Off until you turn it on</dd></div>
-    <div class="row kv"><dt>Verified</dt><dd>Mario Kart 64 on a real console, two unlocks</dd></div>
-    <div class="row kv"><dt>Other games</dt><dd>Untested</dd></div>
+    <div class="row kv"><dt data-i="t031">Mode</dt><dd data-i="t032">Softcore only</dd></div>
+    <div class="row kv"><dt data-i="t033">Default</dt><dd data-i="t034">Off until you turn it on</dd></div>
+    <div class="row kv"><dt data-i="t035">Verified</dt><dd data-i="t036">Mario Kart 64 on a real console, two unlocks</dd></div>
+    <div class="row kv"><dt data-i="t037">Other games</dt><dd data-i="t038">Untested</dd></div>
   </dl>
-  <p class="flag mid end">Have a SummerCart64? Try another game and <a href="https://github.com/hudsonbrendon/sc64-link/issues">report what happens</a>.</p>
+  <p class="flag mid end" data-i="t039">Have a SummerCart64? Try another game and <a href="https://github.com/hudsonbrendon/sc64-link/issues">report what happens</a>.</p>
 </section>
 
 <section class="panel" id="web">
-  <h2 class="ol">From a phone or a computer</h2>
+  <h2 class="ol" data-i="t040">From a phone or a computer</h2>
   <div class="pad">
-    <p>Open <code>http://sc64link.local/</code> on the same network. The interface looks like the menu on the console, in light and dark, English and Portuguese.</p>
-    <p>Browse the SD card and manage games: upload, rename, delete, or start a game on the console. It also handles box covers, save files, cheat codes, the menu's settings and background picture, achievements with their badges, Wi-Fi, save copies and logs.</p>
+    <p data-i="t041">Open <code>http://sc64link.local/</code> on the same network. The interface looks like the menu on the console, in light and dark, eight languages.</p>
+    <p data-i="t042">Browse the SD card and manage games: upload, rename, delete, or start a game on the console. It also handles box covers, save files, cheat codes, the menu's settings and background picture, achievements with their badges, Wi-Fi, save copies and logs.</p>
     <div class="shots" role="group" aria-label="Screenshots of the web interface" tabindex="0">
       <figure>
-        <img src="img/web-games-light-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Games tab in the light theme: a folder of the SD card with five files and their sizes. Actions: A Upload, C New folder, B Up.">
-        <figcaption>Games<small>The SD card, here in the light theme.</small></figcaption>
+        <img data-i-alt="a05" data-l10n src="img/web-games-light-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Games tab in the light theme: a folder of the SD card with five files and their sizes. Actions: A Upload, C New folder, B Up.">
+        <figcaption data-i="t043">Games<small>The SD card, here in the light theme.</small></figcaption>
       </figure>
       <figure>
-        <img src="img/web-game-sheet-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="A game's sheet: a cover placeholder, the file size and game code, and the actions Play on the console, Change cover, Cheats, Save file, Download, Rename, Delete, Close.">
-        <figcaption>A game's sheet<small>Start it on the console, change its cover, cheats and save file.</small></figcaption>
+        <img data-i-alt="a06" data-l10n src="img/web-game-sheet-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="A game's sheet: a cover placeholder, the file size and game code, and the actions Play on the console, Change cover, Cheats, Save file, Download, Rename, Delete, Close.">
+        <figcaption data-i="t044">A game's sheet<small>Start it on the console, change its cover, cheats and save file.</small></figcaption>
       </figure>
       <figure>
-        <img src="img/web-trophies-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Trophies tab: a list of achievements with badges, descriptions and points. Unlocked ones are in colour, locked ones are greyed.">
-        <figcaption>Trophies<small>Achievements with their badges.</small></figcaption>
+        <img data-i-alt="a07" data-l10n src="img/web-trophies-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Trophies tab: a list of achievements with badges, descriptions and points. Unlocked ones are in colour, locked ones are greyed.">
+        <figcaption data-i="t045">Trophies<small>Achievements with their badges.</small></figcaption>
       </figure>
       <figure>
-        <img src="img/web-setup-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Setup tab: the menu's settings as on/off switches, such as the achievements agent in games, menu sound effects, PAL60 output and progressive scan.">
-        <figcaption>Setup<small>The settings of the menu on the console.</small></figcaption>
+        <img data-i-alt="a08" data-l10n src="img/web-setup-600.webp" width="600" height="1200" loading="lazy" decoding="async" alt="The Setup tab: the menu's settings as on/off switches, such as the achievements agent in games, menu sound effects, PAL60 output and progressive scan.">
+        <figcaption data-i="t046">Setup<small>The settings of the menu on the console.</small></figcaption>
       </figure>
     </div>
     <figure class="wide">
-      <img src="img/web-trophies-desktop-light.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Trophies tab in a desktop browser, light theme: the same list of achievements across a wider screen.">
-      <figcaption>The same interface in a desktop browser</figcaption>
+      <img data-i-alt="a09" data-l10n src="img/web-trophies-desktop-light.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Trophies tab in a desktop browser, light theme: the same list of achievements across a wider screen.">
+      <figcaption data-i="t047">The same interface in a desktop browser</figcaption>
     </figure>
   </div>
-  <p class="flag mid end">File management works while the console is in its menu.</p>
+  <p class="flag mid end" data-i="t048">File management works while the console is in its menu.</p>
 </section>
 
 <section class="panel" id="more">
-  <h2 class="ol">What else it does</h2>
+  <h2 class="ol" data-i="t049">What else it does</h2>
   <ul class="list">
-    <li class="row"><b>Wi-Fi bridge</b><span class="v">[TCP 9064]</span>
-      <small>Speaks the <code>sc64deployer server</code> protocol, so upload, dump and debug work over the network.</small>
+    <li class="row"><b data-i="t050">Wi-Fi bridge</b><span class="v" data-i="t051">[TCP 9064]</span>
+      <small data-i="t052">Speaks the <code>sc64deployer server</code> protocol, so upload, dump and debug work over the network.</small>
       <pre><code>sc64deployer -r sc64link.local:9064 info</code></pre></li>
-    <li class="row"><b>Clock</b><span class="v">[from the network]</span>
-      <small>Sets the cartridge's real-time clock from the network.</small></li>
-    <li class="row"><b>Save copies</b><span class="v">[current + previous]</span>
-      <small>When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
-    <li class="row"><b>Back to the menu</b><span class="v">[no reset button needed]</span>
-      <small>A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. Tried with Mario Kart 64 and Vigilante 8. <a href="https://github.com/hudsonbrendon/sc64-link#leaving-a-game">How</a>.</small></li>
-    <li class="row"><b>Menu updates</b><span class="v">[SD card stays in]</span>
-      <small>The firmware carries the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
-    <li class="row"><b>MQTT</b><span class="v">[any broker]</span>
-      <small>The current game, activity, achievements and each unlock are published to a broker of yours, plain or over TLS, and the Link takes commands from it: Node-RED, openHAB, a script. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
-    <li class="row"><b>Home Assistant</b><span class="v">[nothing to install]</span>
-      <small>With MQTT on, Home Assistant finds the Link by itself: 26 entities, among them the game, its achievements, an event for each unlock and a button to go back to the menu.</small></li>
-    <li class="row"><b>Password</b><span class="v">[optional]</span>
-      <small>Off by default. Once set, the web interface, its API and updates over Wi-Fi ask for it.</small></li>
-    <li class="row"><b>Status light</b><span class="v">[can be turned off]</span>
-      <small>The board's LED: white in the menu, green during a game, gold for an achievement, red with no cartridge.</small></li>
-    <li class="row"><b>Firmware updates</b><span class="v">[over Wi-Fi]</span>
-      <small>The Link's own firmware updates over Wi-Fi.</small></li>
+    <li class="row"><b data-i="t053">Clock</b><span class="v" data-i="t054">[from the network]</span>
+      <small data-i="t055">Sets the cartridge's real-time clock from the network.</small></li>
+    <li class="row"><b data-i="t056">Save copies</b><span class="v" data-i="t057">[current + previous]</span>
+      <small data-i="t058">When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
+    <li class="row"><b data-i="t059">Back to the menu</b><span class="v" data-i="t060">[no reset button needed]</span>
+      <small data-i="t061">A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. Tried with Mario Kart 64 and Vigilante 8. <a href="https://github.com/hudsonbrendon/sc64-link#leaving-a-game">How</a>.</small></li>
+    <li class="row"><b data-i="t062">Menu updates</b><span class="v" data-i="t063">[SD card stays in]</span>
+      <small data-i="t064">The firmware carries the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
+    <li class="row"><b data-i="t065">MQTT</b><span class="v" data-i="t066">[any broker]</span>
+      <small data-i="t067">The current game, activity, achievements and each unlock are published to a broker of yours, plain or over TLS, and the Link takes commands from it: Node-RED, openHAB, a script. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
+    <li class="row"><b data-i="t068">Home Assistant</b><span class="v" data-i="t069">[nothing to install]</span>
+      <small data-i="t070">With MQTT on, Home Assistant finds the Link by itself: 26 entities, among them the game, its achievements, an event for each unlock and a button to go back to the menu.</small></li>
+    <li class="row"><b data-i="t071">Password</b><span class="v" data-i="t072">[optional]</span>
+      <small data-i="t073">Off by default. Once set, the web interface, its API and updates over Wi-Fi ask for it.</small></li>
+    <li class="row"><b data-i="t074">Status light</b><span class="v" data-i="t075">[can be turned off]</span>
+      <small data-i="t076">The board's LED: white in the menu, green during a game, gold for an achievement, red with no cartridge.</small></li>
+    <li class="row"><b data-i="t077">Firmware updates</b><span class="v" data-i="t078">[over Wi-Fi]</span>
+      <small data-i="t079">The Link's own firmware updates over Wi-Fi.</small></li>
   </ul>
-  <h3 class="ol">A case to print</h3>
+  <h3 class="ol" data-i="t080">A case to print</h3>
   <div class="pad">
-    <p>A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files will be published in the repository once a test print confirms the fit.</p>
+    <p data-i="t081">A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files will be published in the repository once a test print confirms the fit.</p>
     <div class="pair gap">
-      <img src="img/case-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the closed case in black: a box with one rounded end, the S of the logo in green, the C in blue, 64 and LINK in red, and a small hole next to the logo.">
-      <img src="img/case-white-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the same case in white, with the same logo colours.">
+      <img data-i-alt="a10" src="img/case-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the closed case in black: a box with one rounded end, the S of the logo in green, the C in blue, 64 and LINK in red, and a small hole next to the logo.">
+      <img data-i-alt="a11" src="img/case-white-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the same case in white, with the same logo colours.">
     </div>
   </div>
 </section>
 
 <section class="panel" id="build">
-  <h2 class="ol">Build one</h2>
+  <h2 class="ol" data-i="t082">Build one</h2>
   <dl>
-    <div class="row kv"><dt>Board</dt><dd>ESP32-S3 dev board, N16R8, two USB-C sockets (tested on a YD-ESP32-23)</dd></div>
-    <div class="row kv"><dt>Cartridge</dt><dd><a href="https://github.com/Polprzewodnikowy/SummerCart64">SummerCart64</a></dd></div>
-    <div class="row kv"><dt>Menu</dt><dd><a href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link">The patched menu</a>, branch feat/ra-link</dd></div>
-    <div class="row kv"><dt>Power</dt><dd>Any 5 V USB charger</dd></div>
+    <div class="row kv"><dt data-i="t083">Board</dt><dd data-i="t084">ESP32-S3 dev board, N16R8, two USB-C sockets (tested on a YD-ESP32-23)</dd></div>
+    <div class="row kv"><dt data-i="t085">Cartridge</dt><dd><a href="https://github.com/Polprzewodnikowy/SummerCart64" data-i="t086">SummerCart64</a></dd></div>
+    <div class="row kv"><dt data-i="t087">Menu</dt><dd data-i="t088"><a href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link">The patched menu</a>, branch feat/ra-link</dd></div>
+    <div class="row kv"><dt data-i="t089">Power</dt><dd data-i="t090">Any 5 V USB charger</dd></div>
   </dl>
-  <h3 class="ol">Five steps</h3>
+  <h3 class="ol" data-i="t091">Five steps</h3>
   <ol class="steps">
-    <li><b>Close the USB-OTG jumper.</b><small>One solder jumper on the board. Closed, it feeds 5 V to the cartridge.</small></li>
-    <li id="install"><b>Flash the firmware.</b><small>From Chrome or Edge on a computer, with the board's <code>COM</code> socket on a USB cable: the button below writes version <span id="fw-version">the latest</span>. Nothing to install.</small>
+    <li><b data-i="t092">Close the USB-OTG jumper.</b><small data-i="t093">One solder jumper on the board. Closed, it feeds 5 V to the cartridge.</small></li>
+    <li id="install"><b data-i="t094">Flash the firmware.</b><small data-i="t095">From Chrome or Edge on a computer, with the board's <code>COM</code> socket on a USB cable: the button below writes version <span id="fw-version">the latest</span>. Nothing to install.</small>
       <div class="install"><esp-web-install-button manifest="firmware/manifest.json">
-        <button slot="activate" class="btn ol"><i class="a" aria-hidden="true">A</i>Install the firmware</button>
-        <small slot="unsupported">This browser cannot talk to the board (it needs Web Serial: Chrome or Edge on a computer). Use PlatformIO instead.</small>
-        <small slot="not-allowed">The installer needs this page to be opened over https.</small>
+        <button slot="activate" class="btn ol" data-i="t139"><i class="a" aria-hidden="true">A</i>Install the firmware</button>
+        <small slot="unsupported" data-i="t140">This browser cannot talk to the board (it needs Web Serial: Chrome or Edge on a computer). Use PlatformIO instead.</small>
+        <small slot="not-allowed" data-i="t141">The installer needs this page to be opened over https.</small>
       </esp-web-install-button></div>
-      <small>Or with PlatformIO, from the repository:</small>
+      <small data-i="t096">Or with PlatformIO, from the repository:</small>
       <pre><code>cd firmware
 pio run -t upload</code></pre></li>
-    <li><b>Plug it in.</b><small>The board's <code>USB</code> socket goes to the cartridge, its <code>COM</code> socket to a 5 V charger.</small></li>
-    <li><b>Pick your Wi-Fi.</b><small>Join the <code>SC64-Link</code> access point and choose your network at <code>http://192.168.4.1/</code>.</small></li>
-    <li><b>Open the interface.</b><small>It is at <code>http://sc64link.local/</code>.</small></li>
+    <li><b data-i="t097">Plug it in.</b><small data-i="t098">The board's <code>USB</code> socket goes to the cartridge, its <code>COM</code> socket to a 5 V charger.</small></li>
+    <li><b data-i="t099">Pick your Wi-Fi.</b><small data-i="t100">Join the <code>SC64-Link</code> access point and choose your network at <code>http://192.168.4.1/</code>.</small></li>
+    <li><b data-i="t101">Open the interface.</b><small data-i="t102">It is at <code>http://sc64link.local/</code>.</small></li>
   </ol>
-  <p class="flag mid end">The details are in the <a href="https://github.com/hudsonbrendon/sc64-link#readme">repository's README</a>.</p>
+  <p class="flag mid end" data-i="t103">The details are in the <a href="https://github.com/hudsonbrendon/sc64-link#readme">repository's README</a>.</p>
 </section>
 
 <section class="panel" id="limits">
-  <h2 class="ol">Limits</h2>
-  <p class="flag">SC64 Link is experimental. Read this list before you build one.</p>
+  <h2 class="ol" data-i="t104">Limits</h2>
+  <p class="flag" data-i="t105">SC64 Link is experimental. Read this list before you build one.</p>
   <ul class="list">
-    <li class="row"><b>RetroAchievements</b><span class="v">[softcore, few games tried]</span>
-      <small>Softcore only. Achievements have been unlocked in Mario Kart 64; Vigilante 8 has been followed with none earned yet. Other games are untested.</small></li>
-    <li class="row"><b>Security</b><span class="v">[home network]</span>
-      <small>No password until you set one, and HTTP is not encrypted. The sc64deployer bridge cannot ask for a password at all; it has its own off switch.</small></li>
-    <li class="row"><b>Patched menu</b><span class="v">[required]</span>
-      <small>The Link needs its fork of N64FlashcartMenu on the cartridge.</small></li>
-    <li class="row"><b>Wi-Fi</b><span class="v">[2.4 GHz only]</span></li>
-    <li class="row"><b>Expansion Pak</b><span class="v">[hardware one cannot be emulated]</span></li>
-    <li class="row"><b>Online multiplayer</b><span class="v">[no]</span></li>
+    <li class="row"><b data-i="t106">RetroAchievements</b><span class="v" data-i="t107">[softcore, few games tried]</span>
+      <small data-i="t108">Softcore only. Achievements have been unlocked in Mario Kart 64; Vigilante 8 has been followed with none earned yet. Other games are untested.</small></li>
+    <li class="row"><b data-i="t109">Security</b><span class="v" data-i="t110">[home network]</span>
+      <small data-i="t111">No password until you set one, and HTTP is not encrypted. The sc64deployer bridge cannot ask for a password at all; it has its own off switch.</small></li>
+    <li class="row"><b data-i="t112">Patched menu</b><span class="v" data-i="t113">[required]</span>
+      <small data-i="t114">The Link needs its fork of N64FlashcartMenu on the cartridge.</small></li>
+    <li class="row"><b data-i="t115">Wi-Fi</b><span class="v" data-i="t116">[2.4 GHz only]</span></li>
+    <li class="row"><b data-i="t117">Expansion Pak</b><span class="v" data-i="t118">[hardware one cannot be emulated]</span></li>
+    <li class="row"><b data-i="t119">Online multiplayer</b><span class="v" data-i="t120">[no]</span></li>
   </ul>
 </section>
 
 </main>
 
 <footer class="panel">
-  <h2 class="ol">Links and credits</h2>
+  <h2 class="ol" data-i="t121">Links and credits</h2>
   <ul class="list">
-    <li><a class="row" href="https://github.com/hudsonbrendon/sc64-link"><b>Repository</b><span class="v">[hudsonbrendon/sc64-link]</span></a></li>
-    <li><a class="row" href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link"><b>Patched menu</b><span class="v">[hudsonbrendon/N64FlashcartMenu]</span></a></li>
-    <li><a class="row" href="https://github.com/Polprzewodnikowy/SummerCart64"><b>SummerCart64</b><span class="v">[Polprzewodnikowy/SummerCart64]</span></a></li>
-    <li><a class="row" href="https://github.com/Polprzewodnikowy/N64FlashcartMenu"><b>N64FlashcartMenu</b><span class="v">[Polprzewodnikowy/N64FlashcartMenu]</span></a></li>
-    <li><a class="row" href="https://retroachievements.org"><b>RetroAchievements</b><span class="v">[retroachievements.org]</span></a></li>
-    <li><a class="row" href="https://github.com/RetroAchievements/rcheevos"><b>rcheevos</b><span class="v">[RetroAchievements/rcheevos]</span></a></li>
+    <li><a class="row" href="https://github.com/hudsonbrendon/sc64-link"><b data-i="t122">Repository</b><span class="v" data-i="t123">[hudsonbrendon/sc64-link]</span></a></li>
+    <li><a class="row" href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link"><b data-i="t124">Patched menu</b><span class="v" data-i="t125">[hudsonbrendon/N64FlashcartMenu]</span></a></li>
+    <li><a class="row" href="https://github.com/Polprzewodnikowy/SummerCart64"><b data-i="t126">SummerCart64</b><span class="v" data-i="t127">[Polprzewodnikowy/SummerCart64]</span></a></li>
+    <li><a class="row" href="https://github.com/Polprzewodnikowy/N64FlashcartMenu"><b data-i="t128">N64FlashcartMenu</b><span class="v" data-i="t129">[Polprzewodnikowy/N64FlashcartMenu]</span></a></li>
+    <li><a class="row" href="https://retroachievements.org"><b data-i="t130">RetroAchievements</b><span class="v" data-i="t131">[retroachievements.org]</span></a></li>
+    <li><a class="row" href="https://github.com/RetroAchievements/rcheevos"><b data-i="t132">rcheevos</b><span class="v" data-i="t133">[RetroAchievements/rcheevos]</span></a></li>
   </ul>
   <div class="pad rule">
-    <p>The SC64 Link logo is the SummerCart64 logo with LINK added. SummerCart64 and its logo are by Mateusz Faderewski (Polprzewodnikowy), licensed under GPL-3.0.</p>
-    <p>SC64 Link is free software under the GPL-3.0. It is not affiliated with Nintendo, RetroAchievements or the SummerCart64 project.</p>
+    <p data-i="t134">The SC64 Link logo is the SummerCart64 logo with LINK added. SummerCart64 and its logo are by Mateusz Faderewski (Polprzewodnikowy), licensed under GPL-3.0.</p>
+    <p data-i="t135">SC64 Link is free software under the GPL-3.0. It is not affiliated with Nintendo, RetroAchievements or the SummerCart64 project.</p>
   </div>
 </footer>
 
 <nav class="bar" aria-label="Actions">
-  <a class="btn ol" href="#build"><i class="a" aria-hidden="true">A</i>Build one</a>
-  <a class="btn ol" href="https://github.com/hudsonbrendon/sc64-link"><i class="c" aria-hidden="true">C</i>GitHub</a>
-  <a class="btn ol" href="#top"><i class="b" aria-hidden="true">B</i>Top</a>
+  <a class="btn ol" href="#build" data-i="t136"><i class="a" aria-hidden="true">A</i>Build one</a>
+  <a class="btn ol" href="https://github.com/hudsonbrendon/sc64-link" data-i="t137"><i class="c" aria-hidden="true">C</i>GitHub</a>
+  <a class="btn ol" href="#top" data-i="t138"><i class="b" aria-hidden="true">B</i>Top</a>
 </nav>
 
 </div>
@@ -435,7 +446,8 @@ pio run -t upload</code></pre></li>
   var root=document.documentElement,btn=document.getElementById("theme"),
       light=matchMedia("(prefers-color-scheme: light)");
   function now(){return root.dataset.theme||(light.matches?"light":"dark")}
-  function label(){var to=now()==="light"?"Dark":"Light";btn.textContent=to;btn.setAttribute("aria-label","Switch to the "+to.toLowerCase()+" theme")}
+  function label(){var to=now()==="light"?"dark":"light",t=window.TEXTS||{};btn.textContent=t["theme_"+to]||(to==="dark"?"Dark":"Light");btn.setAttribute("aria-label",t["theme_"+to+"_aria"]||"Switch to the "+to+" theme")}
+  window.addEventListener("texts",label);
   btn.onclick=function(){var t=now()==="light"?"dark":"light";root.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}label()};
   light.addEventListener("change",label);
   label();btn.hidden=false;
@@ -447,7 +459,33 @@ pio run -t upload</code></pre></li>
   }
 })();
 </script>
+<script>
+(function(){
+  var root=document.documentElement,pick=document.getElementById("lang");
+  pick.innerHTML=Object.keys(LANGUAGES).map(function(k){return '<option value="'+k+'">'+LANGUAGES[k]+"</option>"}).join("");
+  pick.value=LANGUAGE;pick.hidden=false;
+  pick.onchange=function(){try{localStorage.setItem("lang",pick.value)}catch(e){}location.search="";location.reload()};
+  function done(){root.classList.remove("wait")}
+  if(LANGUAGE==="en")return;
+  // Pictures with words in them exist once per language.
+  document.querySelectorAll("img[data-l10n]").forEach(function(i){i.src=i.getAttribute("src").replace("img/","img/"+LANGUAGE+"/")});
+  setTimeout(done,2500);
+  fetch("lang/"+LANGUAGE+".json").then(function(r){return r.json()}).then(function(t){
+    document.querySelectorAll("[data-i]").forEach(function(e){var v=t[e.dataset.i];if(v)e.innerHTML=v});
+    document.querySelectorAll("[data-i-alt]").forEach(function(e){var v=t[e.dataset.iAlt];if(v)e.alt=v});
+    document.querySelectorAll("[data-i-by]").forEach(function(e){var v=t[e.dataset.iBy];if(v)e.dataset.by=v});
+    var d=document.querySelector('meta[name="description"]');if(d&&t.meta_description)d.content=t.meta_description;
+    window.TEXTS=t;window.dispatchEvent(new Event("texts"));done();
+  }).catch(done);
+})();
+</script>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
-<script>fetch("firmware/manifest.json").then(r=>r.json()).then(m=>{document.getElementById("fw-version").textContent=m.version}).catch(()=>{})</script>
+<script>
+// The version the installer writes; put back after a translation has replaced the sentence around it.
+fetch("firmware/manifest.json").then(r=>r.json()).then(m=>{
+  const show=()=>{const e=document.getElementById("fw-version");if(e)e.textContent=m.version};
+  show();window.addEventListener("texts",show);
+}).catch(()=>{})
+</script>
 </body>
 </html>

@@ -40,6 +40,9 @@ def page() -> bytes:
     logo = open(os.path.join(BRAND, "logo.svg"), encoding="utf-8").read()
     icon = open(os.path.join(BRAND, "icon.svg"), encoding="utf-8").read()
     html = html.replace("<!--LOGO-->", logo[logo.index("<svg"):])
+    lang = os.path.join(os.path.dirname(WEB), "lang")      # same order as firmware/scripts/embed_ui.py
+    texts = {code: json.load(open(os.path.join(lang, code + ".json"), encoding="utf-8")) for code in "en pt es fr de it ja zh".split()}
+    html = html.replace("/*LANG*/{}/*LANG*/", json.dumps(texts, ensure_ascii=False))
     return html.replace("data:ICON", "data:image/svg+xml;base64," + base64.b64encode(icon.encode()).decode()).encode()
 
 

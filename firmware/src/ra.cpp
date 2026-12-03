@@ -64,7 +64,8 @@ static const uint32_t POLL_MS = 100, FRAME_MS = 5, PARK_MS = 5, PROBE_MS = 2000,
 
 static rc_client_t *rc;
 static SemaphoreHandle_t state_lock;                // guards status and the login request
-static String status = "starting", want_user, want_password, want_token, want_popup, popup_label;
+static String status = "starting", want_user, want_password, want_token, want_popup, want_popup_text, popup_label;
+static bool want_popup_unlock;
 static bool want_login, want_logout;
 static volatile bool enabled;                       // off: the agent is left idle, games run untouched
 
@@ -220,7 +221,7 @@ static void on_done(int result, const char *error_message, rc_client_t *, void *
 static void on_event(const rc_client_event_t *event, rc_client_t *) {
     switch (event->type) {
         case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
-            last_unlock = String(event->achievement->title) + " (" + String(event->achievement->points) + " pts)";
+            last_unlock = String(event->achievement->title) + " (" + String(event->achievement->points) + ")";     // with its points; no word, the TV side has eight languages
             {
                 char image[160] = "";
                 rc_client_achievement_get_image_url(event->achievement, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, image, sizeof image);
@@ -694,13 +695,15 @@ static void ra_task(void *) {
         if (!game_loaded) continue;
         if (list_changed && !write_list()) continue;
         xSemaphoreTake(state_lock, portMAX_DELAY);       // a test box asked for on the web page
-        String popup = want_popup;
+        String popup = want_popup, popup_text = want_popup_text, label = popup_label;
+        bool as_unlock = want_popup_unlock;
         want_popup = "";
         xSemaphoreGive(state_lock);
         if (popup.length()) {                            // with the game's icon, to try the whole path
             char image[160] = "";
             rc_client_game_get_image_url(rc_client_get_game_info(rc), image, sizeof image);
-            popup_show("SC64 LINK", popup, game_title, image, agent_revision >= 2, vi_status, vi_width);
+            popup_show(as_unlock ? label : String("SC64 LINK"), popup, popup_text.length() ? popup_text : game_title, image,
+                       agent_revision >= 2, vi_status, vi_width);
         }
         if (read_snapshot()) {
             alive = millis();
@@ -730,7 +733,8 @@ void ra_begin() {
     Preferences prefs;
     prefs.begin("ra", true);
     enabled = prefs.getBool("on", false);
-    popup_label = prefs.getString("label", "ACHIEVEMENT UNLOCKED");
+    popup_label = prefs.getString("label", "");
+    if (popup_is_default_headline(popup_label.c_str())) popup_label = "";     // a copy of a default: follow the language
     prefs.end();
     load_shown();
     popup_begin();
@@ -769,6 +773,7 @@ String ra_json() {
                   String(login_state) + ",\"tracking\":" + json(game_loaded) + ",\"game\":" + json(shown_game) +
                   ",\"unlocked\":" + String(shown_unlocked) + ",\"total\":" + String(shown_total) + ",\"presence\":" +
                   json(shown_presence) + ",\"last_unlock\":" + json(last_unlock) + ",\"label\":" + json(popup_label) +
+                  ",\"label_default\":" + json(popup_default_headline()) +
                   ",\"frames\":" + String(frames) + ",\"skipped\":" + String(aborted_frames) + ",\"bytes\":" +
                   String(snapshot_bytes) + ",\"ranges\":" + String(ranges) + ",\"draws\":" + json(agent_revision >= 2) +
                   ",\"game_id\":" + String(shown_game_id) + ",\"icon\":" + json(shown_icon) + ",\"points\":" + String(shown_points) +
@@ -864,7 +869,8 @@ void ra_enable(bool on) {
     logf("ra: turned %s", on ? "on" : "off");
 }
 
-void ra_label(const String &label) {
+void ra_label(const String &text) {
+    String label = popup_is_default_headline(text.c_str()) ? String("") : text;
     Preferences prefs;
     prefs.begin("ra");
     prefs.putString("label", label);
@@ -873,9 +879,11 @@ void ra_label(const String &label) {
     xSemaphoreGive(state_lock);
 }
 
-void ra_popup(const String &text) {
+void ra_popup(const String &title, const String &text, bool as_unlock) {
     xSemaphoreTake(state_lock, portMAX_DELAY);
-    want_popup = text;
+    want_popup = title;
+    want_popup_text = text;
+    want_popup_unlock = as_unlock;
     xSemaphoreGive(state_lock);
 }
 
