@@ -8,6 +8,10 @@ has to stay attached.
 N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (sc64deployer, Home Assistant, browser)
 ```
 
+![The web interface on a phone and the unlock box on the TV](docs/img/web-home.png)
+
+Project page: <https://hudsonbrendon.github.io/sc64-link/>
+
 ## What works
 
 - **Network bridge**: TCP port 9064 speaks the `sc64deployer server` protocol.
@@ -15,28 +19,85 @@ N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (sc64deployer, Home Assistan
 - **Clock**: the cart RTC is set from NTP at boot and every 6 hours (Brasília time).
 - **Save copies**: every 30 s the Link checks the running game's save on the cart and, once
   it has changed and settled, stores a copy on its own flash (current + previous version,
-  7 MB available). `http://sc64link.local/saves` lists them for download, named after the
-  ROM header (`TITLE-CRC.eep|sra|fla`).
-- **On the TV**: with the menu from `menu/` the settings menu (START) gains an "SC64 Link"
+  7 MB available), named after the ROM header (`TITLE-CRC.eep|sra|fla`).
+- **On the TV**: with [the menu the Link needs](menu/README.md), START gains an "SC64 Link"
   screen showing Link firmware, Wi-Fi network, address, signal and clock status
-  ([screen](tela-link.png)). From there "A: Wi-Fi setup" lists the networks in range and
-  takes the password on an on-screen keyboard. A network is only saved once the Link has
-  joined it; a wrong password leaves it on the network it had.
-- **RetroAchievements** (softcore): games started by the menu's memory agent
-  (`feat/ra-link`, `ra_mirror_enabled=1` in `sd:/menu/config.ini`) are identified by ROM
-  hash and their achievements evaluated on the Link with rcheevos; unlocks go to your
-  account. Log in at `http://sc64link.local/ra`, which also lists the achievements and
-  what the game is doing. See [RetroAchievements](#retroachievements).
-- **Status page**: `http://sc64link.local/` shows cart, Wi-Fi and the log.
-
-Checked on a real console: the Link screens on the TV (captured through the menu), joining
-a network typed with the on-screen keyboard, the wrong-password path, and a Mario Kart 64
-save copied by the Link about a minute after the game started, identical to the EEPROM
-contents in the cart.
+  ([screen](tela-link.png)). "A: Wi-Fi setup" lists the networks in range and takes the
+  password on an on-screen keyboard; a network is only saved once the Link has joined it.
+  "R: RetroAchievements" shows the account, turns achievements on or off, logs in or out
+  with the same keyboard and lists the last game's achievements.
+- **RetroAchievements** (softcore): games started with the menu's agent
+  (`ra_mirror_enabled=1` in `sd:/menu/config.ini`, a switch in the web interface) are
+  identified by ROM hash and their achievements evaluated on the Link with rcheevos;
+  unlocks go to your account. An unlock is announced **on the TV, over the running game**:
+  a box with the achievement's badge, name and description slides up from the bottom of
+  the picture. Off until you turn it on. See [RetroAchievements](#retroachievements).
+- **Web interface**: `http://sc64link.local/` (or the Link's IP address), built to look
+  like the menu on the console; light and dark, English and Portuguese, made for a phone
+  first. See [Web interface](#web-interface).
+- **Menu updates without pulling the SD card**: the Link keeps an image of the menu and
+  installs it when the console's menu is older.
+- **Home Assistant**: [ha-sc64-link](https://github.com/hudsonbrendon/ha-sc64-link), a
+  native integration with auto-discovery (the Link announces `_sc64link._tcp`).
 - **Updates over Wi-Fi**: `pio run -e ota -t upload`.
 
+Checked on a real console: the screens on the TV (captured through the menu), joining a
+network typed with the on-screen keyboard, the wrong-password path, a Mario Kart 64 save
+copied by the Link and identical to the EEPROM contents, two RetroAchievements unlocks in
+Mario Kart 64 with the box on the TV, and reading, writing, renaming and deleting files
+on the SD card through the web API. **Not yet run on a console**: the last menu build
+(revision 4, which fixes a crash when listing an empty folder), the automatic menu
+install, and the web interface's file screens against a real SD card (they were built
+against `tools/dev_server.py --storage`). Other games than Mario Kart 64 are untested.
+
 Measured through the bridge: about 250 KiB/s over Wi-Fi (the USB link alone reads at
-about 1.1 MiB/s, the ESP32-S3 host is full-speed only).
+about 1.1 MiB/s, the ESP32-S3 host is full-speed only). A 1.8 MiB file uploaded through
+the web interface took 10 s.
+
+## Web interface
+
+| Games | A game | Trophies | Setup |
+|---|---|---|---|
+| ![](docs/img/web-games.png) | ![](docs/img/web-game-sheet.png) | ![](docs/img/web-trophies.png) | ![](docs/img/web-setup.png) |
+
+- **Home**: what the console is doing, the game's achievement progress, cartridge, Wi-Fi,
+  clock and bridge.
+- **Games**: the SD card. Open folders, upload (with progress), new folder, rename,
+  delete, download. A game's sheet starts it on the console, changes its box cover
+  (any picture; it is resized in the browser and stored where the menu looks for it),
+  edits its cheat codes and downloads, replaces or deletes its save file.
+- **Trophies**: RetroAchievements account, on/off, the text of the box shown on the TV, a
+  test box, and the achievements with their badges.
+- **Saves**: the copies the Link keeps, and the Controller Pak dumps on the SD card.
+- **Setup**: the menu's settings as switches (its `config.ini`), the background picture of
+  the menu (any picture; converted in the browser), Wi-Fi, Home Assistant, menu updates,
+  system information, the log.
+
+The SD card belongs to the console, so files are reached through the menu: file screens
+work while the console is in its menu, not while a game runs.
+
+Working on it: `tools/dev_server.py` serves `firmware/web/index.html` from a computer and
+passes API calls on to a Link; `--storage DIR` makes a folder stand in for the SD card.
+The page is packed into the firmware by `firmware/scripts/embed_ui.py`.
+
+### HTTP API
+
+Everything the page does goes through these, form-encoded where a body is sent. No
+authentication.
+
+| Route | What it does |
+|---|---|
+| `GET /api/status` | State as JSON (cart, console, Wi-Fi, RetroAchievements, memory, log). `/api/status.txt` is the same as text. |
+| `GET /api/achievements` | The last game's achievements with badge URLs. |
+| `POST /api/ra` | `enable=0\|1`, `logout`, `label=`, `user=` with `password=` or `token=`, `popup=text` (test box), `watch=hex` (debug). |
+| `GET /api/fs?path=/dir` | Directory listing. `POST` with `op=rm\|mkdir\|mv` (and `to=`). |
+| `GET /api/fs/file?path=` | A file; `offset=`, `length=` for a part. `POST` (multipart) writes it. |
+| `POST /api/menu?do=` | `restart`, `press&button=`, `launch&path=&start=1`, `install`, `auto&on=0\|1`. |
+| `POST /api/menu/image?revision=N` | Store a menu image on the Link (multipart). |
+| `GET /api/wifi/scan`, `POST /api/wifi` | Networks in range; join one (`ssid`, `password`). |
+| `GET /api/saves`, `POST` with `rm=` | The Link's save copies; the files are under `/saves/`. |
+| `POST /api/backdrop`, `DELETE` | The picture behind the web interface. |
+| `POST /api/restart` | Restart the Link. |
 
 ## Hardware
 
@@ -58,38 +119,18 @@ pio run -e ota -t upload                                # afterwards, over Wi-Fi
 ## Wi-Fi setup
 
 With no known network the Link opens the access point `SC64-Link`; join it and open
-`http://192.168.4.1/wifi`. The same form is at `/wifi` once it is on the network. Over the
-COM port, send one tab-separated line: `wifi<TAB>network<TAB>password`. Only 2.4 GHz.
+`http://192.168.4.1/`, Wi-Fi tab. The same tab changes network later, and so does the
+screen on the TV. Over the COM port, send one tab-separated line:
+`wifi<TAB>network<TAB>password`. Only 2.4 GHz.
 
 ## Menu
 
-`menu/sc64-link.patch` is the change to [N64FlashcartMenu](https://github.com/n64brew/N64FlashcartMenu)
-(on top of commit `02c7685`); the same commits are on the `feat/link` branch of
-[hudsonbrendon/N64FlashcartMenu](https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/link):
-
-- USB stays initialised in release builds (upstream only does it in debug builds).
-- "SC64 Link" screen under START. The menu sends text packets and the Link answers with
-  text commands: `link?` -> `link version|network|address|signal|clock`, `link-scan` ->
-  `link-networks name|signal|...`, `link-wifi<TAB>name<TAB>password` -> `link-wifi-result 0|1`.
-- `file-crc <path>` USB command: answers `crc <path> <size> <crc32>`.
-- `press <button>` and `screenshot` USB commands, so the menu can be driven and looked at
-  from the network: `tools/menu_screenshot.py out.png start down down down down down a`
-  opens the Link screen and saves what the TV shows. The controller is ignored for 20 s
-  after each remote command, so a held or drifting stick cannot fight the remote presses.
-
-With that menu running, a new build can be installed and started over Wi-Fi, console on:
-
-```sh
-sc64deployer -r sc64link.local:9064 debug --no-writeback \
-    --init "send-file /sc64menu.n64 @output/sc64menu.n64@" < /dev/null   # write it to the SD card
-tools/menu_text.py "file-crc /sc64menu.n64"                             # compare with the local file
-sc64deployer -r sc64link.local:9064 upload output/sc64menu.n64          # load it in cart memory
-tools/menu_text.py reboot                                                # and boot it
-```
-
-`upload` leaves the cart in "boot the ROM in memory" mode until the cart loses power, and
-the Link keeps the cart powered. Send config 5 = 0 (or `sc64deployer reset`) to go back to
-loading the menu from the SD card.
+The Link needs a menu that speaks its commands: see [menu/README.md](menu/README.md). The
+menu can be driven and looked at from the network, which is how its screens are checked:
+`tools/menu_screenshot.py out.png start down down down down down a` opens the Link screen
+and saves what the TV shows; `tools/menu_text.py "file-crc /sc64menu.n64"` sends one text
+command. The controller is ignored for 20 s after each remote command, so a held or
+drifting stick cannot fight the remote presses.
 
 ## RetroAchievements
 
@@ -111,10 +152,17 @@ on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
   Softcore only.
 - A frame is never evaluated on memory that has not arrived: when a pointer leads
   somewhere that is not in the snapshot yet, the frame is dropped and the range added.
-- Debugging a set: `GET /ra/set` returns the achievement definitions as the server sent
-  them, and `/ra?watch=<address>` (hex, as RetroAchievements writes it) follows that 32-bit
-  value on every frame the Link evaluates: the page then shows its value, every bit seen
-  set and how often it changed. That tells "the game never did it" from "the Link missed it".
+- The box on the TV is drawn by the agent: the Link renders it (badge, three lines of
+  text), stores the pixels in cart memory, and the agent copies them into each frame buffer
+  the game puts on screen (`firmware/src/popup.cpp`). 320 pixel wide, 16-bit video modes
+  only, which is nearly every game; while it is up it costs the console about 3 ms per new
+  frame. Its first line can be changed (Achievements tab), and "Show a test on the TV"
+  draws one without unlocking anything.
+- Debugging a set: `GET /api/ra/set` returns the achievement definitions as the server
+  sent them, and `/api/ra?watch=<address>` (hex, as RetroAchievements writes it) follows
+  that 32-bit value on every frame the Link evaluates: `/api/status.txt` then shows its
+  value, every bit seen set and how often it changed. That tells "the game never did it"
+  from "the Link missed it".
 - Anything else that holds the cart (a `sc64deployer` session on the bridge, an update of
   the Link) stops the evaluation for as long as it lasts.
 - The server marks the Link as an unknown emulator ("Hardcore unlocks cannot be earned").
@@ -122,10 +170,23 @@ on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
   then remembered.
 - ROMs above 56 MiB leave no room for the mirror and get no agent.
 
+## Credits
+
+The logo is the [SummerCart64](https://github.com/Polprzewodnikowy/SummerCart64) logo by Mateusz
+Faderewski (GPL-3.0) with LINK added (`brand/make_logo.py`). The menu is a fork of
+[N64FlashcartMenu](https://github.com/Polprzewodnikowy/N64FlashcartMenu). Achievements are evaluated
+with [rcheevos](https://github.com/RetroAchievements/rcheevos). Not affiliated with Nintendo,
+RetroAchievements or the SummerCart64 project.
+
 ## Limits
 
-- No authentication on the bridge, `/wifi` or OTA: keep it on a trusted LAN.
+- No authentication on the bridge, the web interface or OTA: keep it on a trusted LAN.
 - One bridge client at a time, like `sc64deployer server`.
-- The stock N64FlashcartMenu release build does not listen on USB; the TV screens need
-  the patched menu.
+- The stock N64FlashcartMenu release build does not listen on USB; the TV screens, the
+  achievements and the file screens need [the fork](menu/README.md).
+- A game cannot be left from the network yet: getting back to the menu takes the console's
+  reset button or power switch.
+- An Expansion Pak is RAM inside the console; neither the cartridge nor the Link can stand
+  in for one. Online play against emulator users is not something this does; see
+  [docs/online-play.md](docs/online-play.md) for why.
 - Network names containing `|` are not listed (it is the field separator).

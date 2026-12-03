@@ -19,3 +19,21 @@ String ra_status();
 // Link evaluates; the status then shows its value, every bit seen set and how often it
 // changed. Calling it again starts over. 0xFFFFFFFF stops.
 void ra_watch(uint32_t address);
+
+// Draw a box with this text over the running game, the way an unlock is announced. For
+// trying the overlay out without earning anything.
+void ra_popup(const String &text);
+
+// First line of the box that announces an unlock ("ACHIEVEMENT UNLOCKED" unless set, at
+// most 33 characters, ASCII). Remembered.
+void ra_label(const String &label);
+
+// For the menu on the console (N64FlashcartMenu fork, usb_comm.c):
+//   status: enabled|user|login|game|unlocked|total|items   (login: 0 idle or done, 1 in progress, 2 failed)
+//   items:  first|unlocked<TAB>points<TAB>title<TAB>description|...   of the last game tracked
+String ra_menu_status();
+String ra_menu_items(int first, int count);
+
+// For the web interface (JSON): the state, and the achievements of the last game tracked.
+String ra_json();
+String ra_achievements_json();

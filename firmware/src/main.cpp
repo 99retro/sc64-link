@@ -35,9 +35,12 @@
 #include "usb/usb_host.h"
 
 #include "cart.h"
+#include "json.h"
 #include "ra.h"
+#include "ui.h"
+#include <Preferences.h>
 
-static const char *FW_VERSION = "0.6.2";
+static const char *FW_VERSION = "0.8.0";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -62,6 +65,7 @@ static volatile bool gone, provisioning, clock_synced;
 volatile bool cart_ready;
 static volatile bool stream_dirty = true;    // someone else used the cart; listener must reset first
 static volatile uint32_t sessions, menu_seen;
+static char console_title[21];             // ROM header title of what the console is running, "" unknown
 static uint8_t ep_in = 0x81, ep_out = 0x02, modem;
 static int mps = 64;
 static uint8_t rxbuf[USB_CHUNK];
@@ -442,33 +446,43 @@ static void answer_menu() {
               "|" + String(clock_synced ? 1 : 0));
 }
 
-// "link-networks name|signal|name|signal|..." with the strongest networks in range.
-static void send_networks() {
+// The distinct networks in range, 8 at most.
+static int scan_networks(String names[8], int signal[8]) {
     bool connected = WiFi.status() == WL_CONNECTED;
     if (!connected) {                           // a scan fails while the station keeps retrying
         WiFi.setAutoReconnect(false);
         WiFi.disconnect();
         delay(300);
     }
-    int found = WiFi.scanNetworks();
-    String message = "link-networks ", seen = "|";
-    for (int i = 0, listed = 0; i < found && listed < 8; i++) {
+    int found = WiFi.scanNetworks(), listed = 0;
+    for (int i = 0; i < found && listed < 8; i++) {
         String name = WiFi.SSID(i);
-        if (!name.length() || name.indexOf('|') >= 0 || seen.indexOf("|" + name + "|") >= 0) continue;
-        seen += name + "|";
-        message += name + "|" + String(WiFi.RSSI(i)) + "|";
-        listed++;
+        bool skip = !name.length();
+        for (int k = 0; k < listed; k++) skip = skip || names[k] == name;
+        if (skip) continue;
+        names[listed] = name;
+        signal[listed++] = WiFi.RSSI(i);
     }
     WiFi.scanDelete();
     if (!connected) {
         WiFi.setAutoReconnect(true);
         WiFi.begin();
     }
-    logf("wifi: scan for the menu found %d networks", found);
+    logf("wifi: scan found %d networks", found);
+    return listed;
+}
+
+// "link-networks name|signal|name|signal|..."
+static void send_networks() {
+    String names[8], message = "link-networks ";
+    int signal[8], count = scan_networks(names, signal);
+    for (int i = 0; i < count; i++) {
+        if (names[i].indexOf('|') < 0) message += names[i] + "|" + String(signal[i]) + "|";
+    }
     tell_menu(message);
 }
 
-// Join a network picked on the TV. It is only written to flash once it has connected; a
+// Join a network picked on the TV or the web page. It is only written to flash once it has connected; a
 // wrong password leaves the Link on the network it already had.
 static bool try_wifi(const char *ssid, const char *pass) {
     wifi_config_t previous = {}, next = {};
@@ -493,7 +507,7 @@ static bool try_wifi(const char *ssid, const char *pass) {
         esp_wifi_connect();
     }
     WiFi.setAutoReconnect(true);
-    logf("wifi: \"%s\" from the menu: %s", ssid, ok ? "connected and saved" : "failed, back to the previous network");
+    logf("wifi: joining \"%s\": %s", ssid, ok ? "connected and saved" : "failed, back to the previous network");
     return ok;
 }
 
@@ -507,6 +521,18 @@ static bool handle_menu_text(char *text) {
     } else if (!strncmp(text, "link-wifi\t", 10) && (pass = strchr(text + 10, '\t'))) {
         *pass++ = 0;
         tell_menu(try_wifi(text + 10, pass) ? "link-wifi-result 1" : "link-wifi-result 0");
+    } else if (!strncmp(text, "link-ra", 7)) {
+        // RetroAchievements from the menu's screen; every request is answered with the state.
+        const char *request = text + 7;
+        if (!strncmp(request, "-list ", 6)) return tell_menu("link-ra-items " + ra_menu_items(atoi(request + 6), 10)), menu_seen = millis(), true;
+        if (!strncmp(request, "-enable ", 8)) ra_enable(request[8] == '1');
+        else if (!strcmp(request, "-logout")) ra_logout();
+        else if (!strncmp(request, "-login\t", 7) && (pass = strchr(text + 14, '\t'))) {
+            *pass++ = 0;
+            logf("ra: login requested from the menu");
+            ra_login(text + 14, pass, "");
+        } else if (strcmp(request, "?")) return false;
+        tell_menu("link-ra " + ra_menu_status());
     } else {
         return false;
     }
@@ -534,11 +560,32 @@ static void listen_once() {
 }
 
 static void backup_save();
+static void check_menu();
+template <typename Sink> static bool mem_read(uint32_t address, uint32_t length, Sink sink);
+
+// What the console is running, from the header of the ROM in cart memory: the menu
+// ("N64FlashcartMenu") or the game it loaded.
+static void read_console_title() {
+    uint8_t header[0x40];
+    uint32_t at = 0;
+    if (!mem_read(0, sizeof header, [&](const uint8_t *d, uint32_t n) { memcpy(header + at, d, n); at += n; })) return;
+    char title[21];
+    memcpy(title, header + 0x20, 20);
+    title[20] = 0;
+    for (int i = 19; i >= 0 && (title[i] == ' ' || !title[i]); i--) title[i] = 0;
+    for (int i = 0; title[i]; i++) if ((uint8_t)title[i] < 0x20 || (uint8_t)title[i] > 0x7E) title[i] = '?';
+    memcpy(console_title, title, sizeof title);
+}
 
 static void listen_task(void *) {
-    uint32_t next_backup = 0;
+    uint32_t next_backup = 0, next_title = 0;
     for (;;) {
         if (cart_ready && !gone && xSemaphoreTake(cart_lock, 0)) {
+            if ((int32_t)(millis() - next_title) >= 0) {
+                next_title = millis() + 4000;
+                read_console_title();
+                check_menu();
+            }
             if ((int32_t)(millis() - next_backup) >= 0) {
                 next_backup = millis() + SAVE_POLL_MS;
                 backup_save();
@@ -711,6 +758,165 @@ static void sync_rtc() {
          t.tm_hour, t.tm_min, t.tm_sec);
 }
 
+// ---------------------------------------------------------------- files, through the menu
+
+// The storage (SD card) belongs to the console. While the menu runs, the Link reaches it
+// through the menu's fs-* USB commands (N64FlashcartMenu fork, usb_comm.c): small text
+// requests, with anything bigger passing through a staging area in cart memory that both
+// sides can read and write. While a game runs there is nobody to ask.
+static const uint32_t STAGE = 0x02000000, STAGE_SIZE = 1024 * 1024, FILE_CHUNK = 256 * 1024;
+static uint8_t *file_buffer;                    // FILE_CHUNK, in PSRAM
+
+// Send the menu a text and wait for an answer starting with `expect`. Other texts the menu
+// sends meanwhile are handled on the way; `alive` (if given) is set when it sent any text
+// at all, which an older menu does for a command it does not know. Only with the cart taken.
+static bool menu_ask(const String &request, const char *expect, String &answer, uint32_t wait_ms, bool *alive = nullptr) {
+    uint8_t *p = bout->data_buffer;
+    uint32_t n = min((uint32_t)request.length(), (uint32_t)USB_CHUNK - 13) + 1;
+    memcpy(p, "CMDU", 4);
+    put32(p + 4, DATATYPE_TEXT);
+    put32(p + 8, n);
+    memcpy(p + 12, request.c_str(), n - 1);
+    p[12 + n - 1] = 0;
+    bout->num_bytes = 12 + n;
+    bout->bEndpointAddress = ep_out;
+    if (!run(bout, false)) return false;
+    for (uint32_t start = millis(); millis() - start < wait_ms;) {
+        if (rxp == rxn) {
+            if (!fill()) return false;
+            continue;
+        }
+        uint8_t h[8];
+        static char body[512];
+        memset(body, 0, sizeof body);
+        if (!get(h, 8, 500)) return false;
+        uint32_t len = be32(h + 4), keep = min(len, (uint32_t)sizeof body - 1);
+        if (!get((uint8_t *)body, keep, 500) || !get(nullptr, len - keep, 2000)) return false;
+        if (memcmp(h, "PKTU", 4) || len < 5 || body[0] != DATATYPE_TEXT) continue;      // the command's own reply, other packets
+        if (alive) *alive = true;
+        if (!strncmp(body + 4, expect, strlen(expect))) {
+            answer = body + 4 + strlen(expect);
+            menu_seen = millis();
+            return true;
+        }
+        handle_menu_text(body + 4);
+    }
+    return false;
+}
+
+// One fs-* request. true: the menu did it, with the two numbers it answered. false: `error`
+// says why ("" when the menu did not answer at all, i.e. a game is running).
+static bool menu_fs(const String &request, uint32_t wait_ms, long long &first, long long &second, String &error) {
+    String answer;
+    error = "";
+    if (!menu_ask(request, "fs ", answer, wait_ms)) {
+        stream_dirty = true;
+        return false;
+    }
+    char status[8] = "", text[120] = "";
+    first = second = 0;
+    sscanf(answer.c_str(), "%7s %lld %lld %119[^\n]", status, &first, &second, text);
+    if (!strcmp(status, "ok")) return true;
+    error = text[0] ? text : "refused";
+    return false;
+}
+
+// ---------------------------------------------------------------- the menu, kept up to date
+
+// The Link needs a menu that speaks its commands. An image of it can be stored here
+// (POST /api/menu/image?revision=N); whenever the menu running on the console is older, or
+// is one that does not know the Link at all, the Link loads its image into cart memory,
+// restarts the menu into it and writes it to the storage as /sc64menu.n64. So updating the
+// Link is all it takes; nobody has to pull the SD card.
+static const char *const MENU_IMAGE = "/menu/sc64menu.n64", *const MENU_REVISION = "/menu/revision";
+static volatile int menu_revision = -1;         // of the menu on the console: -1 not asked yet, 0 does not say
+static volatile bool menu_auto;                 // install by itself (pref "menu"/"auto", on unless turned off)
+static String menu_state = "";                  // last thing the installer did, for the status page
+
+static int menu_image_revision() {
+    File f = LittleFS.open(MENU_REVISION, "r");
+    return f ? f.readString().toInt() : 0;
+}
+
+// With the cart taken. Loads the stored image into cart memory, restarts the menu into it,
+// then writes it to the storage.
+static bool install_menu() {
+    File image = LittleFS.open(MENU_IMAGE, "r");
+    if (!image || !file_buffer) return false;
+    size_t size = image.size(), sent = 0;
+    logf("menu: installing revision %d (%u bytes)", menu_image_revision(), (unsigned)size);
+    for (size_t n; (n = image.read(file_buffer, 4080)) > 0; sent += n) {
+        if (!cart_write(sent, file_buffer, n)) return false;
+    }
+    tell_menu("reboot");                        // boots the ROM in cart memory: the new menu
+    String answer;
+    bool up = false;
+    for (int tries = 0; tries < 10 && !up; tries++) {
+        delay(1500);
+        up = menu_ask("version", "version ", answer, 1500);
+    }
+    if (!up) {
+        stream_dirty = true;
+        logf("menu: the new menu did not come up");
+        return false;
+    }
+    menu_revision = answer.toInt();
+    image.seek(0);
+    long long done = 0, unused = 0, written = 0;
+    String error;
+    for (size_t n; (n = image.read(file_buffer, FILE_CHUNK)) > 0; written += n) {
+        bool ok = true;
+        for (size_t at = 0; ok && at < n; at += 4080) ok = cart_write(STAGE + at, file_buffer + at, min(n - at, (size_t)4080));
+        if (!ok || !menu_fs("fs-put " + String(written) + " " + String((unsigned)n) + " /sc64menu.n64", 30000, done, unused, error)) {
+            logf("menu: running, but not written to the storage (%s)", error.c_str());
+            return false;
+        }
+    }
+    logf("menu: revision %d running and written to the storage", (int)menu_revision);
+    return true;
+}
+
+// Called by the listener every few seconds with the cart taken.
+static void check_menu() {
+    static bool tried;
+    static uint32_t next;
+    if (strcmp(console_title, "N64FlashcartMenu")) {      // a game, or nothing: ask again when the menu is back
+        menu_revision = -1;
+        tried = false;
+        return;
+    }
+    if ((int32_t)(millis() - next) < 0) return;
+    next = millis() + 15000;
+    if (menu_revision < 0) {
+        // The header says "menu" from the moment the cart loads it. Nothing is touched until
+        // the menu itself answers something: writing to cart memory while it boots, or while
+        // it sits on an error screen, would only make things worse.
+        String answer;
+        bool alive = false;
+        if (menu_ask("version", "version ", answer, 1500, &alive)) {
+            menu_revision = answer.toInt();
+        } else {
+            stream_dirty = true;
+            if (!alive) {
+                menu_state = "the menu does not answer (starting, or stopped on an error)";
+                return;
+            }
+            menu_revision = 0;
+        }
+    }
+    int have = menu_image_revision();
+    if (!have) {
+        menu_state = "no menu image stored on the Link";
+    } else if (menu_revision >= have) {
+        menu_state = "up to date";
+    } else if (!menu_auto) {
+        menu_state = "older than the image on the Link (automatic install is off)";
+    } else if (!tried) {
+        tried = true;                           // once per time the menu shows up, not in a loop
+        menu_state = install_menu() ? "installed by the Link" : "install failed, see the log";
+    }
+}
+
 // ---------------------------------------------------------------- Wi-Fi, web, OTA
 
 // Store the network in NVS and restart. The station has to be idle first: the IDF
@@ -744,7 +950,11 @@ static void poll_serial() {
     }
 }
 
-static void page_status() {
+// The web interface is one page (ui.h) talking to the routes below. Everything the menu on
+// the console can set is here too. No authentication: this belongs on a trusted LAN.
+
+// Plain text for scripts and curl: the state, the log, then RetroAchievements in full.
+static String status_text() {
     xSemaphoreTake(log_lock, portMAX_DELAY);
     String log = logbuf;
     xSemaphoreGive(log_lock);
@@ -754,72 +964,314 @@ static void page_status() {
     s += "menu: " + (menu_seen ? "asked for status " + String((millis() - menu_seen) / 1000) + " s ago" : String("has not asked for status")) + "\n";
     s += "wifi: " + (provisioning ? String("setup access point") : WiFi.SSID() + " " + WiFi.localIP().toString() +
                                                                        " " + String(WiFi.RSSI()) + " dBm") + "\n";
-    String ra = ra_status();                    // the first lines; /ra has the achievement list
-    int cut = ra.indexOf("\n\n");
-    s += "retroachievements: " + (cut < 0 ? ra : ra.substring(0, cut)) + "\n";
-    s += "uptime: " + String(millis() / 1000) + " s\n\n" + log;
-    web.send(200, "text/plain; charset=utf-8", s);
+    // Internal RAM is what runs out first (TLS, USB, task stacks); the big buffers live in PSRAM.
+    s += "memory: " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KiB free (lowest " +
+         String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + ", largest block " +
+         String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024) + "), PSRAM " +
+         String(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024) + " KiB free\n";
+    s += "uptime: " + String(millis() / 1000) + " s\n\n" + log + "\nretroachievements: " + ra_status() + "\n";
+    return s;
 }
 
-// List the save copies; /saves?rm=name deletes one. Files themselves are served statically.
-static void page_saves() {
-    if (web.hasArg("rm")) LittleFS.remove("/saves/" + web.arg("rm"));
-    String s = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>SC64 Link</title>"
-               "<h1>SC64 Link saves</h1><table cellpadding=6><tr><th align=left>File<th>Bytes<th>Saved<th>";
+static void send_json(const String &body) { web.send(200, "application/json; charset=utf-8", body); }
+
+static void api_status() {
+    xSemaphoreTake(log_lock, portMAX_DELAY);
+    String log = logbuf;
+    xSemaphoreGive(log_lock);
+    char clock[24] = "";
+    time_t now = time(nullptr);
+    if (now > 1700000000) strftime(clock, sizeof clock, "%Y-%m-%d %H:%M", localtime(&now));
+    String address = provisioning ? String("192.168.4.1") : WiFi.localIP().toString();
+    String id = WiFi.macAddress();
+    id.replace(":", "");
+    id.toLowerCase();
+    String s = String("{\"name\":\"SC64 Link\",\"id\":") + json(id) + ",\"version\":" + json(FW_VERSION) + ",\"uptime\":" + String(millis() / 1000);
+    s += String(",\"cart\":{\"ready\":") + json((bool)cart_ready) + ",\"firmware\":" + json(cart_version) + "}";
+    // What the console runs: "menu" means its storage can be managed from here.
+    s += String(",\"console\":{\"title\":") + json(console_title) + ",\"menu\":" + json(!strcmp(console_title, "N64FlashcartMenu")) +
+         // revision: of the menu running (-1 not asked, 0 one that does not know the Link); image: of the one stored here
+         ",\"revision\":" + String((int)menu_revision) + ",\"image\":" + String(menu_image_revision()) + ",\"auto\":" +
+         json((bool)menu_auto) + ",\"state\":" + json(menu_state) + "}";
+    s += String(",\"backdrop\":") + json(LittleFS.exists("/www/backdrop.jpg"));
+    s += String(",\"wifi\":{\"setup\":") + json((bool)provisioning) + ",\"ssid\":" + json(WiFi.SSID()) + ",\"ip\":" + json(address) +
+         ",\"rssi\":" + String(provisioning ? 0 : (int)WiFi.RSSI()) + ",\"host\":\"sc64link.local\"}";
+    s += String(",\"clock\":") + json((bool)clock_synced) + ",\"time\":" + json(clock);
+    s += ",\"bridge\":{\"port\":" + String(BRIDGE_PORT) + ",\"sessions\":" + String(sessions) + "}";
+    s += ",\"menu\":" + (menu_seen ? String((millis() - menu_seen) / 1000) : String(-1));
+    s += ",\"memory\":{\"free\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + ",\"lowest\":" +
+         String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + ",\"psram\":" +
+         String(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024) + "}";
+    // Why it last started: 1 power on, 3 software (update, restart), 4 crash, 5-7 watchdog, 9 brownout.
+    s += ",\"reset\":" + String((int)esp_reset_reason());
+    s += ",\"ra\":" + ra_json() + ",\"log\":" + json(log) + "}";
+    send_json(s);
+}
+
+// RetroAchievements: any of enable=0|1, logout, label=, user= with password= (exchanged for
+// a token, which is what the Link keeps) or token=, popup=text (try the box on the TV),
+// watch=hex address (debug, see ra.h). Answers with the state.
+static void api_ra() {
+    if (web.hasArg("watch")) ra_watch(strtoul(web.arg("watch").c_str(), nullptr, 16));
+    if (web.hasArg("popup")) ra_popup(web.arg("popup"));
+    if (web.hasArg("enable")) ra_enable(web.arg("enable") == "1");
+    if (web.arg("label").length()) ra_label(web.arg("label"));
+    if (web.hasArg("logout")) {
+        ra_logout();
+    } else if (web.arg("user").length() && (web.arg("password").length() || web.arg("token").length())) {
+        logf("ra: login requested from %s", web.client().remoteIP().toString().c_str());
+        ra_login(web.arg("user"), web.arg("password"), web.arg("token"));
+    }
+    send_json(ra_json());
+}
+
+static void api_wifi_scan() {
+    String names[8], s = "[";
+    int signal[8], count = scan_networks(names, signal);
+    for (int i = 0; i < count; i++) s += String(i ? "," : "") + "{\"ssid\":" + json(names[i]) + ",\"rssi\":" + String(signal[i]) + "}";
+    send_json(s + "]");
+}
+
+// Join a network (ssid, password). The answer only gets back when the browser can still
+// reach the Link afterwards: same network, or the setup access point.
+static void api_wifi() {
+    if (web.method() != HTTP_POST || !web.arg("ssid").length()) return web.send(400, "text/plain", "ssid missing");
+    bool ok = try_wifi(web.arg("ssid").c_str(), web.arg("password").c_str());
+    send_json(String("{\"ok\":") + json(ok) + ",\"ip\":" + json(WiFi.localIP().toString()) + "}");
+}
+
+// The save copies; rm=name deletes one. The files themselves are served under /saves/.
+static void api_saves() {
+    if (web.method() == HTTP_POST && web.arg("rm").length() && web.arg("rm").indexOf('/') < 0) LittleFS.remove("/saves/" + web.arg("rm"));
+    String s = "{\"files\":[";
     File dir = LittleFS.open("/saves");
+    bool first = true;
     for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
         time_t when = f.getLastWrite();
         char stamp[24];
         strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", localtime(&when));
-        String name = f.name();
-        s += "<tr><td><a href='/saves/" + name + "' download>" + name + "</a><td align=right>" + String(f.size()) +
-             "<td>" + stamp + "<td><a href='/saves?rm=" + name + "'>delete</a>";
+        s += String(first ? "" : ",") + "{\"name\":" + json(f.name()) + ",\"size\":" + String(f.size()) + ",\"time\":" + json(stamp) + "}";
+        first = false;
     }
-    s += "</table><p>" + String(LittleFS.usedBytes() / 1024) + " of " + String(LittleFS.totalBytes() / 1024) + " KiB used";
-    web.send(200, "text/html", s);
+    send_json(s + "],\"used\":" + String(LittleFS.usedBytes() / 1024) + ",\"total\":" + String(LittleFS.totalBytes() / 1024) + "}");
 }
 
-// RetroAchievements account. The password is only used to obtain a token, which is what
-// the Link keeps; a token can also be posted directly (`token` field).
-static void page_ra() {
-    if (web.hasArg("watch")) ra_watch(strtoul(web.arg("watch").c_str(), nullptr, 16));   // /ra?watch=f6a4c
+// ---- files on the console's storage (see "files, through the menu")
+
+
+static void fs_fail(const String &error) {
+    // 503: nobody to ask, the console is not in the menu. 409: the menu said no.
+    web.send(error.length() ? 409 : 503, "application/json; charset=utf-8",
+             String("{\"error\":") + json(error.length() ? error : String("menu")) + "}");
+}
+
+static bool fs_path(String &path) {
+    path = web.arg("path");
+    if (!path.startsWith("/") || path.indexOf("..") >= 0 || path.indexOf('\t') >= 0 || path.length() > 250) {
+        web.send(400, "text/plain", "bad path");
+        return false;
+    }
+    return true;
+}
+
+// GET /api/fs?path=/dir -> {"path":"/dir","entries":[{"n":name,"d":is directory,"s":bytes}]}
+// POST /api/fs?op=rm|mkdir|mv&path=...[&to=...]
+static void api_fs() {
+    String path, error;
+    long long bytes = 0, count = 0;
+    if (!fs_path(path)) return;
+    if (!cart_take(3000)) return fs_fail("");
     if (web.method() == HTTP_POST) {
-        if (web.hasArg("logout")) {
-            ra_logout();
-        } else if (web.hasArg("enable")) {
-            ra_enable(web.arg("enable") == "1");
-        } else if (web.arg("user").length() && (web.arg("password").length() || web.arg("token").length())) {
-            logf("ra: login requested from %s", web.client().remoteIP().toString().c_str());
-            ra_login(web.arg("user"), web.arg("password"), web.arg("token"));
-        }
-        web.sendHeader("Location", "/ra");
-        return web.send(303);
+        String op = web.arg("op"), to = web.arg("to"), request;
+        if (op == "rm") request = "fs-rm " + path;
+        else if (op == "mkdir") request = "fs-mkdir " + path;
+        else if (op == "mv" && to.startsWith("/") && to.indexOf("..") < 0) request = "fs-mv " + path + "\t" + to;
+        bool ok = request.length() && menu_fs(request, 8000, bytes, count, error);
+        cart_give(true);
+        if (!request.length()) return web.send(400, "text/plain", "bad op");
+        return ok ? send_json("{\"ok\":true}") : fs_fail(error);
     }
-    web.send(200, "text/html",
-             "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>SC64 Link</title>"
-             "<h1>RetroAchievements</h1><pre>" + ra_status() + "</pre>"
-             "<form method=post><p><label>User<br><input name=user required></label>"
-             "<p><label>Password<br><input name=password type=password></label><p><button>Log in</button></form>"
-             "<form method=post><button name=enable value=1>Turn on</button> "
-             "<button name=enable value=0>Turn off</button> <button name=logout value=1>Log out</button></form>"
-             "<p>Experimental: the memory agent shares the cartridge port with the game and can crash it. "
-             "Leave it off for normal play.");
+    bool ok = menu_fs("fs-ls " + path, 15000, bytes, count, error);
+    char *listing = ok ? (char *)ps_malloc(bytes + 1) : nullptr;
+    ok = ok && listing && (!bytes || cart_read(STAGE, (uint8_t *)listing, bytes));
+    cart_give(true);
+    if (!ok) {
+        free(listing);
+        return fs_fail(error);
+    }
+    listing[bytes] = 0;
+    String s = String("{\"path\":") + json(path) + ",\"entries\":[";
+    bool first = true;
+    for (char *line = strtok(listing, "\n"); line; line = strtok(nullptr, "\n")) {
+        char *size = strchr(line, '\t'), *name = size ? strchr(size + 1, '\t') : nullptr;
+        if (!name) continue;
+        s += String(first ? "" : ",") + "{\"n\":" + json(name + 1) + ",\"d\":" + json(line[0] == 'D') + ",\"s\":" +
+             String(atoll(size + 1)) + "}";
+        first = false;
+    }
+    free(listing);
+    send_json(s + "]}");
 }
 
-static void page_wifi() {
-    if (web.method() == HTTP_POST && web.arg("ssid").length()) {
-        web.send(200, "text/plain", "Saved. The Link is restarting and joining the network.");
-        delay(300);
-        return save_wifi(web.arg("ssid"), web.arg("pass"));
+// GET /api/fs/file?path=/file -> the file
+static void api_fs_download() {
+    String path, error;
+    if (!fs_path(path)) return;
+    // offset= and length= ask for a part (a ROM header, say), at most FILE_CHUNK.
+    long long got = 0, size = 0, offset = atoll(web.arg("offset").c_str()), start = offset;
+    long long want = web.hasArg("length") ? min((long long)FILE_CHUNK, atoll(web.arg("length").c_str())) : FILE_CHUNK;
+    do {
+        if (!cart_take(3000)) return offset > start ? (void)0 : fs_fail("");
+        bool ok = menu_fs("fs-get " + String(offset) + " " + String(want) + " " + path, 15000, got, size, error) &&
+                  (!got || cart_read(STAGE, file_buffer, got));
+        cart_give(true);
+        if (!ok) return offset > start ? (void)0 : fs_fail(error);     // mid-way: the short body tells
+        if (web.hasArg("length")) {
+            web.sendHeader("X-File-Size", String(size));
+            return web.send_P(200, "application/octet-stream", (const char *)file_buffer, got);
+        }
+        if (offset == start) {
+            String lower = path;
+            lower.toLowerCase();
+            const char *type = lower.endsWith(".png") ? "image/png" : lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg"
+                             : lower.endsWith(".ini") || lower.endsWith(".txt") || lower.endsWith(".cht") ? "text/plain; charset=utf-8"
+                             : "application/octet-stream";
+            web.sendHeader("Cache-Control", "no-cache");
+            web.setContentLength(size - start);
+            web.send(200, type, "");
+        }
+        if (got) web.sendContent((const char *)file_buffer, got);
+        offset += got;
+    } while (got && offset < size);
+}
+
+// POST /api/fs/file?path=/file with the file as multipart form data. It is written as it
+// arrives, FILE_CHUNK at a time.
+static struct {
+    String path, error;
+    uint32_t buffered;
+    long long written;
+    bool failed;
+} upload;
+
+static void upload_flush() {
+    if (upload.failed || !upload.buffered) return;
+    long long done = 0, unused = 0;
+    upload.failed = !cart_take(5000);
+    if (upload.failed) return;
+    bool ok = true;
+    for (uint32_t at = 0; ok && at < upload.buffered; at += 4080) ok = cart_write(STAGE + at, file_buffer + at, min(upload.buffered - at, (uint32_t)4080));
+    ok = ok && menu_fs("fs-put " + String(upload.written) + " " + String(upload.buffered) + " " + upload.path, 30000, done, unused, upload.error);
+    cart_give(true);
+    upload.failed = !ok;
+    upload.written += upload.buffered;
+    upload.buffered = 0;
+}
+
+static void api_fs_upload_data() {
+    HTTPUpload &part = web.upload();
+    if (part.status == UPLOAD_FILE_START) {
+        upload.path = web.arg("path");
+        upload.error = "";
+        upload.buffered = 0;
+        upload.written = 0;
+        upload.failed = !upload.path.startsWith("/") || upload.path.indexOf("..") >= 0 || upload.path.length() > 250;
+        logf("files: receiving %s", upload.path.c_str());
+    } else if (part.status == UPLOAD_FILE_WRITE) {
+        for (size_t at = 0; at < part.currentSize && !upload.failed;) {
+            size_t n = min(part.currentSize - at, (size_t)(FILE_CHUNK - upload.buffered));
+            memcpy(file_buffer + upload.buffered, part.buf + at, n);
+            upload.buffered += n;
+            at += n;
+            if (upload.buffered == FILE_CHUNK) upload_flush();
+        }
+    } else if (part.status == UPLOAD_FILE_END) {
+        if (!upload.written && !upload.buffered && !upload.failed) {        // an empty file still has to be created
+            long long a = 0, b = 0;
+            upload.failed = !cart_take(5000) || !menu_fs("fs-put 0 0 " + upload.path, 8000, a, b, upload.error);
+            cart_give(true);
+        }
+        upload_flush();
+        logf("files: %s, %lld bytes%s", upload.path.c_str(), upload.written, upload.failed ? " (FAILED)" : "");
     }
-    web.send(200, "text/html",
-             "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>SC64 Link</title>"
-             "<h1>SC64 Link Wi-Fi</h1><form method=post><p><label>Network<br><input name=ssid required></label>"
-             "<p><label>Password<br><input name=pass type=password></label><p><button>Save</button></form>");
+}
+
+static void api_fs_upload_done() {
+    if (upload.failed) return fs_fail(upload.error);
+    send_json(String("{\"ok\":true,\"bytes\":") + String(upload.written) + "}");
+}
+
+// Files kept on the Link's own flash: POST /api/menu/image?revision=N (the menu image, see
+// "the menu, kept up to date") and POST /api/backdrop (a picture behind the web interface).
+static File store;
+
+static void api_store_data() {
+    HTTPUpload &part = web.upload();
+    bool menu = web.uri() == "/api/menu/image";
+    if (part.status == UPLOAD_FILE_START) {
+        LittleFS.mkdir(menu ? "/menu" : "/www");
+        store = LittleFS.open(menu ? MENU_IMAGE : "/www/backdrop.jpg", "w");
+    } else if (part.status == UPLOAD_FILE_WRITE) {
+        if (store) store.write(part.buf, part.currentSize);
+    } else if (part.status == UPLOAD_FILE_END) {
+        if (store) store.close();
+        if (menu) {
+            File revision = LittleFS.open(MENU_REVISION, "w");
+            revision.print(web.arg("revision").toInt());
+            revision.close();
+            logf("menu: image of revision %d stored (%u bytes)", (int)web.arg("revision").toInt(), (unsigned)part.totalSize);
+        }
+    }
+}
+
+// POST /api/menu?do=restart | press&button=a | launch&path=/rom.z64 | install | auto&on=0|1 : the menu on the console
+static void api_menu() {
+    String what = web.arg("do"), path, error, answer;
+    long long a = 0, b = 0;
+    if (what == "auto") {
+        menu_auto = web.arg("on") != "0";
+        Preferences prefs;
+        prefs.begin("menu");
+        prefs.putBool("auto", menu_auto);
+        return send_json("{\"ok\":true}");
+    }
+    if (!cart_take(3000)) return fs_fail("");
+    bool ok = false;
+    if (what == "install") {
+        ok = install_menu();
+        menu_state = ok ? "installed by the Link" : "install failed, see the log";
+        error = ok ? "" : "install failed";
+    } else if (what == "restart") {                    // boots the ROM in cart memory again, which is the menu itself
+        tell_menu("reboot");
+        ok = true;
+    } else if (what == "press") {
+        tell_menu("press " + web.arg("button"));
+        ok = true;
+    } else if (what == "launch" && fs_path(path)) {
+        ok = menu_fs("launch " + path, 8000, a, b, error);
+        if (ok && web.arg("start") == "1") {
+            delay(1500);                        // the ROM's screen has to be up before A starts it
+            tell_menu("press a");
+        }
+    }
+    cart_give(true);
+    ok ? send_json("{\"ok\":true}") : fs_fail(error);
+}
+
+static void api_restart() {
+    if (web.method() != HTTP_POST) return web.send(405, "text/plain", "POST");
+    send_json("{\"ok\":true}");
+    logf("restart requested from %s", web.client().remoteIP().toString().c_str());
+    delay(400);
+    ESP.restart();
 }
 
 void setup() {
     Serial.begin(115200);
+    // Internal RAM is scarce (Wi-Fi, USB host, TLS and the task stacks share ~300 KiB) while
+    // nearly all of the 8 MiB of PSRAM is free: send every allocation that is not tiny there.
+    // Without this a TLS handshake during a game load ran internal RAM down to 1 KiB.
+    heap_caps_malloc_extmem_enable(256);
     log_lock = xSemaphoreCreateMutex();
     cart_lock = xSemaphoreCreateMutex();
     xfer_done = xSemaphoreCreateBinary();
@@ -871,21 +1323,60 @@ void setup() {
         WiFi.softAP("SC64-Link");
         WiFi.setAutoReconnect(true);
         WiFi.begin();
-        logf("wifi: no network, join \"SC64-Link\" and open http://192.168.4.1/wifi");
+        logf("wifi: no network, join \"SC64-Link\" and open http://192.168.4.1/");
     }
     configTzTime(TIMEZONE, "pool.ntp.org", "time.google.com");
     MDNS.begin("sc64link");
     MDNS.addService("sc64", "tcp", BRIDGE_PORT);
-    web.on("/", page_status);
-    web.on("/wifi", page_wifi);
-    web.on("/ra", page_ra);
-    web.on("/ra/set", [] {
+    // The web interface and its API, for discovery (Home Assistant): id is the Wi-Fi MAC.
+    String id = WiFi.macAddress();
+    id.replace(":", "");
+    id.toLowerCase();
+    MDNS.addService("sc64link", "tcp", 80);
+    MDNS.addServiceTxt("sc64link", "tcp", "id", id);
+    MDNS.addServiceTxt("sc64link", "tcp", "version", FW_VERSION);
+    web.on("/", [] {                            // the web interface, stored gzipped (scripts/embed_ui.py)
+        web.sendHeader("Content-Encoding", "gzip");
+        web.send_P(200, "text/html; charset=utf-8", (const char *)UI, UI_SIZE);
+    });
+    web.on("/api/status", api_status);
+    web.on("/api/status.txt", [] { web.send(200, "text/plain; charset=utf-8", status_text()); });
+    web.on("/api/ra", api_ra);
+    web.on("/api/achievements", [] { send_json(ra_achievements_json()); });
+    web.on("/api/ra/set", [] {                  // the achievement set as the server sent it (debug)
         File set = LittleFS.open("/ra/set.json", "r");
         if (!set) return web.send(404, "text/plain", "no achievement set fetched yet");
         web.streamFile(set, "application/json");
     });
-    web.on("/saves", page_saves);
+    web.on("/api/wifi/scan", api_wifi_scan);
+    web.on("/api/wifi", api_wifi);
+    web.on("/api/saves", api_saves);
+    web.on("/api/restart", api_restart);
+    web.on("/api/fs", api_fs);
+    web.on("/api/fs/file", HTTP_GET, api_fs_download);
+    web.on("/api/fs/file", HTTP_POST, api_fs_upload_done, api_fs_upload_data);
+    web.on("/api/menu", HTTP_POST, api_menu);
+    web.on("/api/menu/image", HTTP_POST, [] { send_json("{\"ok\":true}"); }, api_store_data);
+    web.on("/api/backdrop", HTTP_POST, [] { send_json("{\"ok\":true}"); }, api_store_data);
+    web.on("/api/backdrop", HTTP_DELETE, [] {
+        LittleFS.remove("/www/backdrop.jpg");
+        send_json("{\"ok\":true}");
+    });
+    web.serveStatic("/backdrop.jpg", LittleFS, "/www/backdrop.jpg", "max-age=60");
+    web.enableCORS(true);                       // lets the page be served from a computer while it is worked on
+    {
+        Preferences prefs;
+        prefs.begin("menu", true);
+        menu_auto = prefs.getBool("auto", true);
+    }
+    file_buffer = (uint8_t *)ps_malloc(FILE_CHUNK);
     web.serveStatic("/saves/", LittleFS, "/saves/");
+    for (const char *old : {"wifi", "ra", "saves"}) {       // addresses of the pages this interface replaced
+        web.on(String("/") + old, [old] {
+            web.sendHeader("Location", String("/#") + old);
+            web.send(302);
+        });
+    }
     web.begin();
     ArduinoOTA.setHostname("sc64link");
     ArduinoOTA.begin();

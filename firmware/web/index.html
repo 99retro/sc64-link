@@ -1,0 +1,530 @@
+<!doctype html>
+<!-- The SC64 Link web interface: one file, packed into the firmware by scripts/embed_ui.py.
+     It borrows the look of the menu on the console (N64FlashcartMenu): a framed screen, tabs
+     across the top, lists with a highlight bar, an action bar at the bottom with the clock.
+     Try it without flashing: tools/dev_server.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:ICON">
+<title>SC64 Link</title>
+<style>
+:root{
+  --green:#3fa144;--blue:#383880;--yellow:#f1ab00;--red:#c40027;
+  --mono:"SF Mono","SFMono-Regular","Fira Mono","Roboto Mono","Cascadia Mono","DejaVu Sans Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+html[data-theme=dark]{
+  --ink:#f6f6f1;--mute:#b9bfd0;--glass:rgba(10,12,22,.74);--tab:rgba(10,12,22,.6);--tabon:rgba(246,246,241,.26);
+  --hl:rgba(246,246,241,.3);--line:rgba(246,246,241,.22);--field:rgba(0,0,0,.45);--dir:#ffd84a;--pic:#8cc4ff;--ok:#6fe07a;--bad:#ff7088;
+  --base:#161a3a;--veil:rgba(6,7,18,.34);--blob:.8;
+  --ol:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000,0 2px 0 #000;
+}
+html[data-theme=light]{
+  --ink:#15172b;--mute:#565b76;--glass:rgba(255,255,255,.86);--tab:rgba(255,255,255,.55);--tabon:#15172b;
+  --hl:rgba(56,56,128,.16);--line:rgba(21,23,43,.2);--field:#fff;--dir:#8a5c00;--pic:#2a56b8;--ok:#1d7a2b;--bad:#b0001f;
+  --base:#d9dbe6;--veil:rgba(236,237,244,.5);--blob:.5;--ol:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--base);color:var(--ink);font:700 15px/1.35 var(--mono);-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+
+/* What is behind the screen: the menu's own background picture when the Link has a copy,
+   otherwise the logo's four colours out of focus. */
+#backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--base) center/cover no-repeat}
+#backdrop i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(70px);opacity:var(--blob)}
+#backdrop i:nth-child(1){background:var(--green);left:-22vmax;top:-18vmax}
+#backdrop i:nth-child(2){background:var(--blue);right:-20vmax;top:6vmax}
+#backdrop i:nth-child(3){background:var(--red);left:8vmax;bottom:-36vmax;opacity:calc(var(--blob)*.8)}
+#backdrop i:nth-child(4){background:var(--yellow);right:-6vmax;bottom:-40vmax;opacity:calc(var(--blob)*.7)}
+#backdrop.pic i{display:none}
+#backdrop::after{content:"";position:absolute;inset:0;background:var(--veil)}
+
+.screen{position:relative;z-index:1;max-width:900px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:6px;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.ol{text-shadow:var(--ol)}
+
+.top{display:flex;align-items:center;gap:10px;padding:2px 2px 0}
+.top svg{height:46px;width:auto;display:block;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.top .who{flex:1;min-width:0}
+.top .who b{display:block;font-size:17px;letter-spacing:.2px}
+.top .who span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool{background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:6px 9px;font-size:12px;min-width:38px}
+
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;min-width:0;background:var(--tab);border:3px solid var(--ink);border-radius:3px;padding:8px 2px;font-size:14px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button[aria-selected=true]{background:var(--tabon)}
+html[data-theme=light] .tabs button[aria-selected=true]{color:#fff}
+
+.panel{flex:1;border:3px solid var(--ink);border-radius:3px;background:var(--glass);min-height:320px;display:flex;flex-direction:column}
+section{display:none;flex:1;flex-direction:column;min-height:0}
+section.on{display:flex}
+.pad{padding:12px}
+.note{font:400 13.5px/1.5 var(--sans);color:var(--mute);margin:6px 0 0;text-shadow:none;max-width:68ch}
+.title{font-size:20px;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
+h2{font-size:14px;margin:0;padding:9px 12px;background:var(--hl);border-top:3px solid var(--ink);border-bottom:3px solid var(--ink)}
+section>h2:first-child,.pad+h2.first{border-top:0}
+
+/* Lists: the file browser's rows. Name on the left, a value in brackets on the right. */
+.list{margin:0;padding:0;list-style:none}
+.row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;background:none;border:0;text-align:left;min-height:38px}
+button.row:hover,button.row:focus-visible,.row.sel{background:var(--hl);outline:0}
+.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n.wrap{white-space:normal;overflow-wrap:anywhere}
+.row .v{flex:none;color:var(--mute);font-size:13px;text-align:right;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.kv{align-items:flex-start}.row.kv .n{flex:none;color:var(--mute);max-width:46%;white-space:normal}.row.kv .v{flex:1;color:var(--ink);font-size:15px;max-width:none;white-space:normal;overflow-wrap:anywhere}
+.dir{color:var(--dir)}.pic{color:var(--pic)}.dim{color:var(--mute)}
+.row img{width:40px;height:40px;border-radius:2px;flex:none;background:var(--field);object-fit:cover}
+.row.locked img{filter:grayscale(1) brightness(.6)}
+.row.locked .n{color:var(--mute)}
+.row small,.sw small{display:block;font:400 12.5px/1.35 var(--sans);color:var(--mute);text-shadow:none;white-space:normal;margin-top:2px}
+
+.meter{height:12px;border:2px solid var(--ink);border-radius:2px;background:var(--field);margin-top:10px;overflow:hidden}
+.meter b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--yellow) 45%,var(--red) 75%,var(--blue));background-size:100vw 100%;transition:width .5s}
+
+.path{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:3px solid var(--ink);background:var(--hl)}
+.path .crumbs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.path .crumbs span{direction:ltr;unicode-bidi:bidi-override}
+.scroll{flex:1;overflow:auto;min-height:0}
+.empty{padding:26px 14px;text-align:center;color:var(--mute);font:400 14px/1.5 var(--sans);text-shadow:none}
+
+input[type=text],input[type=password],input[type=search],textarea{width:100%;background:var(--field);border:2px solid var(--ink);border-radius:3px;padding:9px 10px;outline:0}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--yellow);outline-offset:1px}
+textarea{min-height:220px;font:400 13px/1.5 var(--mono);resize:vertical}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* Actions wear the controller's buttons, as the menu's bottom bar does. */
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:7px 12px 7px 8px;font-size:14px;text-decoration:none;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;text-shadow:none;border:2px solid rgba(0,0,0,.35)}
+.btn .a{background:#3d57c9}.btn .b{background:var(--green)}.btn .c{background:var(--yellow);color:#231a00}.btn .s{background:var(--red)}.btn .z{background:#70748a}
+.btn.plain{padding-left:12px}
+
+.sw{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;background:none;border:0;text-align:left}
+.sw:hover{background:var(--hl)}
+.sw span{flex:1;min-width:0}
+.sw em{font-style:normal;flex:none;min-width:52px;text-align:center;border:2px solid var(--ink);border-radius:3px;padding:2px 6px;font-size:13px;background:var(--field)}
+.sw[aria-checked=true] em{background:var(--green);color:#fff;text-shadow:none}
+
+.bar{border:3px solid var(--ink);border-radius:3px;background:var(--glass);padding:8px 10px;display:flex;flex-direction:column;gap:6px;position:sticky;bottom:max(8px,env(safe-area-inset-bottom));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.bar #hints{display:flex;flex-wrap:wrap;gap:6px}
+.bar #hints:empty{display:none}
+.bar #hints .btn{font-size:13px;padding:5px 9px 5px 6px}
+.bar #clock{font-size:13px;text-align:center;white-space:nowrap}
+.flag{border-bottom:3px solid var(--ink);padding:9px 12px;font:400 13.5px/1.45 var(--sans);text-shadow:none;background:rgba(241,171,0,.22)}
+
+dialog{border:3px solid var(--ink);border-radius:3px;background:var(--glass);color:var(--ink);padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 24px);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html[data-theme=dark] dialog{background:rgba(12,14,26,.92)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.cover{width:158px;max-width:42%;aspect-ratio:158/112;border:2px solid var(--ink);border-radius:2px;background:var(--field) center/contain no-repeat;flex:none;display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center;padding:4px}
+.hero{display:flex;gap:12px;align-items:flex-start}
+pre{margin:0;padding:10px 12px;font:400 12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;text-shadow:none}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:var(--ink);color:var(--base);
+  padding:9px 14px;border-radius:3px;font-size:13px;max-width:calc(100vw - 24px);text-shadow:none}
+progress{width:100%;height:12px;accent-color:var(--green)}
+@media(max-width:430px){.tabs button{font-size:12.5px;padding:8px 0}}
+@media(min-width:700px){html,body{font-size:16px}.top svg{height:58px}.tabs button{padding:10px 4px;font-size:16px}.row,.sw{padding:9px 16px}.pad{padding:16px}h2{padding:10px 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="backdrop"><i></i><i></i><i></i><i></i></div>
+<div class="screen">
+  <header class="top">
+    <!--LOGO-->
+    <div class="who ol"><b>SC64 Link</b><span id="sub"></span></div>
+    <button class="tool ol" id="theme" title="Light / dark"></button>
+    <button class="tool ol" id="lang"></button>
+  </header>
+  <nav class="tabs ol" role="tablist">
+    <button role="tab" data-tab="home"></button><button role="tab" data-tab="games"></button><button role="tab" data-tab="trophies"></button>
+    <button role="tab" data-tab="saves"></button><button role="tab" data-tab="setup"></button>
+  </nav>
+  <div class="panel ol">
+
+    <section id="home">
+      <div class="pad"><p class="title" id="h_title"></p><div class="sub" id="h_sub"></div><div class="meter" id="h_meter"><b></b></div><div class="sub" id="h_count"></div></div>
+      <h2 data-t="status"></h2>
+      <div class="list" id="h_rows"></div>
+    </section>
+
+    <section id="games">
+      <div class="flag" id="g_flag" hidden></div>
+      <div class="path"><div class="crumbs"><span id="g_path">/</span></div><span class="dim" id="g_count"></span></div>
+      <div class="scroll"><div class="list" id="g_list"></div></div>
+    </section>
+
+    <section id="trophies">
+      <div class="scroll">
+        <div class="pad"><p class="title" id="t_game"></p><div class="meter"><b id="t_bar"></b></div><div class="sub" id="t_count"></div></div>
+        <h2 data-t="account"></h2>
+        <div class="pad" id="t_in" hidden><p class="title" id="t_user" style="font-size:17px"></p><p class="note" data-t="acc_in"></p></div>
+        <form class="pad" id="t_out" hidden>
+          <label class="f" data-t="user" for="ra_user"></label><input type="text" id="ra_user" autocomplete="username" autocapitalize="off" required>
+          <label class="f" data-t="pass" for="ra_pass"></label><input type="password" id="ra_pass" autocomplete="current-password" required>
+          <div class="acts"><button class="btn"><i class="a">A</i><span data-t="login"></span></button></div><p class="note" data-t="pass_note"></p>
+        </form>
+        <button class="sw" id="ra_on" role="switch"><span><span data-t="tracking"></span><small data-t="track_note"></small></span><em></em></button>
+        <div class="pad" style="padding-top:0"><label class="f" data-t="label" for="ra_label"></label><input type="text" id="ra_label" maxlength="33"></div>
+        <h2 id="t_head"></h2>
+        <div class="list" id="t_list"></div>
+      </div>
+    </section>
+
+    <section id="saves">
+      <div class="scroll">
+        <h2 data-t="s_link" style="border-top:0"></h2>
+        <p class="note pad" style="margin:0" data-t="s_note"></p>
+        <div class="list" id="s_list"></div>
+        <h2 data-t="s_card"></h2>
+        <p class="note pad" style="margin:0" data-t="s_card_note"></p>
+        <div class="list" id="s_card"></div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <div class="scroll">
+        <h2 data-t="m_title" style="border-top:0"></h2>
+        <div id="m_body"></div>
+        <h2 data-t="bg_title"></h2>
+        <div class="pad"><p class="note" style="margin:0" data-t="bg_note"></p><div class="acts"><label class="btn"><i class="c">C</i><span data-t="bg_pick"></span><input type="file" id="bg_file" accept="image/*" hidden></label>
+          <button class="btn plain" id="bg_clear" data-t="bg_clear"></button></div></div>
+        <h2>Wi-Fi</h2>
+        <div class="list" id="w_now"></div>
+        <div class="pad" style="padding-top:4px"><div class="acts" style="margin-top:0"><button class="btn" id="scan"><i class="a">A</i><span data-t="scan"></span></button></div>
+          <div class="list" id="nets" style="margin:8px -12px 0"></div>
+          <form id="joinform" hidden><label class="f" data-t="net" for="j_ssid"></label><input type="text" id="j_ssid" required>
+            <label class="f" data-t="pass" for="j_pass"></label><input type="password" id="j_pass">
+            <div class="acts"><button class="btn"><i class="a">A</i><span data-t="connect"></span></button></div></form>
+          <p class="note" data-t="w_note"></p></div>
+        <h2>Home Assistant</h2>
+        <div class="pad"><p class="note" style="margin:0" data-t="ha_note"></p>
+          <div class="acts"><a class="btn" id="ha_add" target="_blank" rel="noopener"><i class="a">A</i><span data-t="ha_add"></span></a></div></div>
+        <div class="list" id="ha_rows"></div>
+        <h2 data-t="up_title"></h2>
+        <div class="list" id="up_rows"></div>
+        <button class="sw" id="up_auto" role="switch"><span><span data-t="up_auto"></span><small data-t="up_auto_note"></small></span><em></em></button>
+        <h2 data-t="sys"></h2>
+        <div class="list" id="sys_rows"></div>
+        <div class="pad" style="padding-top:4px"><div class="acts"><button class="btn" id="restart_link"><i class="s">S</i><span data-t="restart_link"></span></button></div></div>
+        <h2 data-t="log"></h2>
+        <pre id="log"></pre>
+      </div>
+    </section>
+  </div>
+  <footer class="bar ol"><div id="hints"></div><div id="clock"></div></footer>
+</div>
+<dialog id="sheet"></dialog>
+<dialog id="ask"></dialog>
+<div id="toast" hidden></div>
+<input type="file" id="up_file" hidden multiple>
+<input type="file" id="cover_file" accept="image/*" hidden>
+<input type="file" id="save_file" hidden>
+
+<script>
+"use strict";
+const L={
+en:{home:"Home",games:"Games",trophies:"Trophies",saves:"Saves",setup:"Setup",status:"Status",
+ in_menu:"In the menu",in_menu_sub:"Pick a game on the console, or start one from the Games tab.",playing:"Playing",no_console:"No console",
+ no_console_sub:"The cartridge is not answering. Is the Nintendo 64 on?",of:"of",unlocked:"achievements unlocked",
+ cart:"Cartridge",fw:"firmware",wifi:"Wi-Fi",address:"Address",clock:"Cartridge clock",synced:"set from the network",notsynced:"not set yet",
+ bridge:"Network bridge",sessions:"sessions",menu_rev:"Menu on the console",rev:"revision",not_link:"does not know the Link",no_answer:"not answering",
+ restart_menu:"Restart the menu",upload:"Upload",new_folder:"New folder",up:"Up",open:"Open",test_box:"Test box on the TV",
+ need_menu:"The console is running a game. Its SD card can be managed when it is back in the menu.",
+ need_console:"The console is not answering, so its SD card cannot be reached.",
+ menu_silent:"The menu on the console is not answering. It may be starting, or it needs the menu that knows the Link (Setup, Menu updates).",empty:"Nothing here yet. Upload a game to this folder.",
+ items:"items",dir:"DIR",play:"Play on the console",cover:"Change cover",cheats:"Cheats",save:"Save file",rename:"Rename",download:"Download",del:"Delete",
+ edit:"Edit",set_bg:"Use as menu background",close:"Close",apply:"Save",no_cover:"No cover",rom_code:"Game code",size:"Size",
+ confirm_del:"Delete “%s”? This cannot be undone.",new_name:"New name",folder_name:"Folder name",uploading:"Uploading %s",done_upload:"Uploaded %s",
+ failed:"That did not work: %s",started:"Starting %s on the console",cheats_note:"One code per line: address, value, then a name. A line starting with “: ” is switched off. The menu applies them when cheats are on for the game.",
+ save_none:"No save file for this game yet.",save_replace:"Replace",save_del:"Delete save",saved:"Saved.",
+ account:"RetroAchievements account",acc_in:"Unlocks go to this account.",logout:"Log out",user:"User",pass:"Password",login:"Log in",
+ pass_note:"The password is used once, to get a token. The Link keeps the token, not the password.",tracking:"Achievements in games",
+ track_note:"Off: games run untouched. On: a small agent reads the game's memory once per frame.",label:"First line of the box shown on the TV",
+ on:"On",off:"Off",last_game:"Last game",no_game:"No game tracked yet",no_ach:"Play a game with achievements on and its list shows up here.",pts:"pts",
+ logging:"Logging in…",badlogin:"Could not log in. Check the user name and the password.",sent_box:"Sent to the TV. It shows over a running game.",
+ s_link:"Copies kept by the Link",s_note:"When a game's save changes, the Link copies it to its own memory. The copy before that stays as .bak.",
+ s_none:"No copies yet.",s_card:"Controller Pak dumps on the SD card",s_card_note:"Made on the console: Start, then Controller Pak manager. Game saves on the cartridge are in each game's sheet, in the Games tab.",
+ s_card_none:"No dumps in /cpak_saves.",
+ m_title:"Menu settings",m_save:"Save and restart the menu",m_note:"These are the settings of the menu on the console (its config.ini). They take effect when the menu restarts.",
+ bg_title:"Background picture",bg_note:"Pick a picture and it becomes the background of the menu on the TV and of this page. It is cropped to 4:3.",
+ bg_pick:"Choose a picture",bg_clear:"Back to the default",bg_done:"Background replaced. The menu shows it after restarting.",
+ scan:"Search networks",net:"Network",connect:"Connect",searching:"Searching…",none:"No networks found.",joining:"Connecting, up to 15 seconds…",
+ joined:"Connected and saved. New address: %s",joinfail:"Could not connect. The Link stays on the network it had.",
+ w_note:"Changing network moves the Link, so this page may stop answering at this address. Only 2.4 GHz networks.",
+ ha_note:"The Link announces itself on the network, so Home Assistant offers to add it once the SummerCart64 Link integration is installed (sensors for the game and its achievements, an event for each unlock, the on/off switch).",
+ ha_add:"Add to Home Assistant",ha_id:"Device id",ha_name:"Announced as",ha_old:"Bridge for the older integration",
+ up_title:"Menu updates",up_have:"Image kept on the Link",up_none:"none",up_run:"Running on the console",up_state:"Last result",up_install:"Install it now",
+ up_load:"Load a menu image",up_note:"The image is the sc64menu-revN.n64 file from the project's releases. The Link keeps it and puts it on the cartridge.",up_rev:"Revision number of this image",
+ up_auto:"Keep the menu up to date",up_auto_note:"When the console's menu is older than the image the Link holds, the Link installs it and writes it to the SD card.",
+ sys:"System",version:"Version",uptime:"Running for",mem:"Free memory",reset:"Last start",restart_link:"Restart the Link",log:"Log",
+ resets:{1:"power on",3:"restart or update",4:"crash",5:"watchdog",6:"watchdog",7:"watchdog",9:"power dip"},
+ confirm_restart:"Restart the Link now?",restarting:"Restarting…",frames:"Frames evaluated",cancel:"Cancel",
+ m:{ra_mirror_enabled:["Achievements agent in games","Needed for RetroAchievements. Off, games start exactly as on a plain menu."],
+  soundfx_enabled:["Menu sound effects",""],bgm_enabled:["Menu music",""],rumble_enabled:["Rumble in the menu",""],
+  pal60:["PAL60 output","For PAL consoles playing NTSC games."],pal60_compatibility_mode:["PAL60 compatibility mode",""],
+  force_progressive_scan:["Progressive scan","A steadier picture on modern TVs."],show_protected_entries:["Show hidden files",""],
+  use_saves_folder:["Keep saves in a “saves” folder","Instead of next to each game."],show_saves_folder:["Show the saves folder",""],
+  show_save_files:["Show save files",""],show_cheat_files:["Show cheat files",""],show_rom_configuration_files:["Show per-game settings files",""],
+  autoload_rom_enabled:["Start the last game at power on",""],loading_progress_bar_enabled:["Loading progress bar",""],
+  reboot_rom_enabled:["Fast reboot (experimental)",""],wrap_file_list_scrolling:["Wrap around at the ends of a list",""]}},
+pt:{home:"Início",games:"Jogos",trophies:"Troféus",saves:"Saves",setup:"Ajustes",status:"Situação",
+ in_menu:"No menu",in_menu_sub:"Escolha um jogo no console, ou abra um pela aba Jogos.",playing:"Jogando",no_console:"Sem console",
+ no_console_sub:"O cartucho não está respondendo. O Nintendo 64 está ligado?",of:"de",unlocked:"conquistas desbloqueadas",
+ cart:"Cartucho",fw:"firmware",wifi:"Wi-Fi",address:"Endereço",clock:"Relógio do cartucho",synced:"ajustado pela rede",notsynced:"ainda não ajustado",
+ bridge:"Ponte de rede",sessions:"sessões",menu_rev:"Menu no console",rev:"revisão",not_link:"não conhece o Link",no_answer:"sem resposta",
+ restart_menu:"Reiniciar o menu",upload:"Enviar",new_folder:"Nova pasta",up:"Subir",open:"Abrir",test_box:"Testar aviso na TV",
+ need_menu:"O console está rodando um jogo. O cartão SD pode ser gerenciado quando ele voltar ao menu.",
+ need_console:"O console não está respondendo, então o cartão SD não pode ser acessado.",
+ menu_silent:"O menu do console não está respondendo. Pode estar iniciando, ou falta o menu que conhece o Link (Ajustes, Atualização do menu).",empty:"Nada aqui ainda. Envie um jogo para esta pasta.",
+ items:"itens",dir:"PASTA",play:"Jogar no console",cover:"Trocar capa",cheats:"Cheats",save:"Save do jogo",rename:"Renomear",download:"Baixar",del:"Apagar",
+ edit:"Editar",set_bg:"Usar como fundo do menu",close:"Fechar",apply:"Salvar",no_cover:"Sem capa",rom_code:"Código do jogo",size:"Tamanho",
+ confirm_del:"Apagar “%s”? Não dá para desfazer.",new_name:"Novo nome",folder_name:"Nome da pasta",uploading:"Enviando %s",done_upload:"%s enviado",
+ failed:"Não deu certo: %s",started:"Abrindo %s no console",cheats_note:"Um código por linha: endereço, valor e um nome. Linha começando com “: ” fica desligada. O menu aplica quando os cheats estão ligados para o jogo.",
+ save_none:"Este jogo ainda não tem save.",save_replace:"Substituir",save_del:"Apagar save",saved:"Salvo.",
+ account:"Conta RetroAchievements",acc_in:"As conquistas vão para esta conta.",logout:"Sair",user:"Usuário",pass:"Senha",login:"Entrar",
+ pass_note:"A senha é usada uma vez, para obter um token. O Link guarda o token, não a senha.",tracking:"Conquistas nos jogos",
+ track_note:"Desligado: os jogos rodam sem interferência. Ligado: um pequeno agente lê a memória do jogo uma vez por quadro.",label:"Primeira linha do aviso que aparece na TV",
+ on:"Ligado",off:"Desligado",last_game:"Último jogo",no_game:"Nenhum jogo acompanhado ainda",no_ach:"Jogue com as conquistas ligadas e a lista aparece aqui.",pts:"pts",
+ logging:"Entrando…",badlogin:"Não foi possível entrar. Confira o usuário e a senha.",sent_box:"Enviado para a TV. Ele aparece por cima de um jogo rodando.",
+ s_link:"Cópias guardadas pelo Link",s_note:"Quando o save de um jogo muda, o Link copia para a própria memória. A cópia anterior fica como .bak.",
+ s_none:"Nenhuma cópia ainda.",s_card:"Cópias de Controller Pak no cartão SD",s_card_note:"Feitas no console: Start e depois Controller Pak manager. Os saves de cartucho ficam na ficha de cada jogo, na aba Jogos.",
+ s_card_none:"Nenhuma cópia em /cpak_saves.",
+ m_title:"Ajustes do menu",m_save:"Salvar e reiniciar o menu",m_note:"São os ajustes do menu do console (o config.ini dele). Passam a valer quando o menu reinicia.",
+ bg_title:"Imagem de fundo",bg_note:"Escolha uma imagem e ela vira o fundo do menu na TV e desta página. Ela é recortada em 4:3.",
+ bg_pick:"Escolher imagem",bg_clear:"Voltar ao padrão",bg_done:"Fundo trocado. O menu mostra depois de reiniciar.",
+ scan:"Procurar redes",net:"Rede",connect:"Conectar",searching:"Procurando…",none:"Nenhuma rede encontrada.",joining:"Conectando, até 15 segundos…",
+ joined:"Conectado e salvo. Novo endereço: %s",joinfail:"Não foi possível conectar. O Link continua na rede que tinha.",
+ w_note:"Trocar de rede muda o Link de lugar; esta página pode parar de responder neste endereço. Só redes de 2,4 GHz.",
+ ha_note:"O Link se anuncia na rede, então o Home Assistant oferece para adicioná-lo assim que a integração SummerCart64 Link estiver instalada (sensores do jogo e das conquistas, um evento a cada destrave, a chave liga/desliga).",
+ ha_add:"Adicionar ao Home Assistant",ha_id:"Id do aparelho",ha_name:"Anunciado como",ha_old:"Ponte para a integração antiga",
+ up_title:"Atualização do menu",up_have:"Imagem guardada no Link",up_none:"nenhuma",up_run:"Rodando no console",up_state:"Último resultado",up_install:"Instalar agora",
+ up_load:"Carregar imagem do menu",up_note:"A imagem é o arquivo sc64menu-revN.n64 das versões do projeto. O Link guarda e coloca no cartucho.",up_rev:"Número da revisão desta imagem",
+ up_auto:"Manter o menu atualizado",up_auto_note:"Quando o menu do console é mais antigo que a imagem guardada no Link, o Link instala e grava no cartão SD.",
+ sys:"Sistema",version:"Versão",uptime:"Ligado há",mem:"Memória livre",reset:"Última partida",restart_link:"Reiniciar o Link",log:"Registro",
+ resets:{1:"ligado na energia",3:"reinício ou atualização",4:"travamento",5:"watchdog",6:"watchdog",7:"watchdog",9:"queda de energia"},
+ confirm_restart:"Reiniciar o Link agora?",restarting:"Reiniciando…",frames:"Quadros avaliados",cancel:"Cancelar",
+ m:{ra_mirror_enabled:["Agente de conquistas nos jogos","Necessário para o RetroAchievements. Desligado, os jogos abrem como num menu comum."],
+  soundfx_enabled:["Efeitos sonoros do menu",""],bgm_enabled:["Música do menu",""],rumble_enabled:["Vibração no menu",""],
+  pal60:["Saída PAL60","Para consoles PAL rodando jogos NTSC."],pal60_compatibility_mode:["Modo de compatibilidade PAL60",""],
+  force_progressive_scan:["Varredura progressiva","Imagem mais estável em TVs modernas."],show_protected_entries:["Mostrar arquivos ocultos",""],
+  use_saves_folder:["Guardar saves numa pasta “saves”","Em vez de ao lado de cada jogo."],show_saves_folder:["Mostrar a pasta de saves",""],
+  show_save_files:["Mostrar arquivos de save",""],show_cheat_files:["Mostrar arquivos de cheats",""],show_rom_configuration_files:["Mostrar arquivos de ajustes por jogo",""],
+  autoload_rom_enabled:["Abrir o último jogo ao ligar",""],loading_progress_bar_enabled:["Barra de progresso ao carregar",""],
+  reboot_rom_enabled:["Reinício rápido (experimental)",""],wrap_file_list_scrolling:["Dar a volta no fim das listas",""]}}};
+
+const $=id=>document.getElementById(id),store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const pick=L[store("lang")]?store("lang"):(navigator.languages||[navigator.language||"en"]).some(l=>l.toLowerCase().startsWith("pt"))?"pt":"en",T=L[pick];
+const fmt=(s,...a)=>s.replace(/%s/g,()=>a.shift());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const API=location.port==="8064"||location.protocol==="file:"?"":"";   // same origin; the dev server proxies
+document.documentElement.lang=pick==="pt"?"pt-BR":"en";
+document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T[e.dataset.t]);
+document.querySelectorAll(".tabs button").forEach(b=>b.textContent=T[b.dataset.tab]);
+$("lang").textContent=pick==="pt"?"EN":"PT";$("lang").onclick=()=>{store("lang",pick==="pt"?"en":"pt");location.reload()};
+
+// ---- theme: the system's until the button is used
+const themes=["dark","light"];let theme=themes.includes(store("theme"))?store("theme"):matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
+function paint(){document.documentElement.dataset.theme=theme;$("theme").textContent=theme==="dark"?"☀":"☾"}
+$("theme").onclick=()=>{theme=theme==="dark"?"light":"dark";store("theme",theme);paint()};paint();
+
+// ---- plumbing
+let toastTimer;function toast(text,ms){const t=$("toast");t.textContent=text;t.hidden=false;clearTimeout(toastTimer);if(ms!==0)toastTimer=setTimeout(()=>t.hidden=true,ms||3200)}
+async function api(path,body,method){
+  const opt=body instanceof FormData?{method:"POST",body}:body?{method:method||"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body)}:{method:method||"GET"};
+  const r=await fetch(API+"/api/"+path,opt);const text=await r.text();let j;try{j=JSON.parse(text)}catch(e){j={text}}
+  if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status,reason:j.error||""});return j}
+const q=p=>encodeURIComponent(p),file=p=>API+"/api/fs/file?path="+q(p);
+const bytes=n=>n<1000?n+" B":n<1e6?Math.round(n/1e3)+" kB":n<1e9?(n/1e6).toFixed(1)+" MB":(n/1e9).toFixed(2)+" GB";
+const dur=s=>s<60?s+" s":s<3600?Math.floor(s/60)+" min":Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min";
+const ext=n=>(n.includes(".")?n.split(".").pop():"").toLowerCase();
+const ROM=["z64","n64","v64","ndd","gb","gbc","nes","sfc","smc","sms","gg","chf"],N64=["z64","n64","v64"],PIC=["png","jpg","jpeg"],TXT=["ini","txt","cht"];
+const why=e=>e.status===503?(!S||!S.cart.ready?T.need_console:S.console.menu?T.menu_silent:T.need_menu):fmt(T.failed,e.reason||e.message);
+const btn=(key,cls,label,id)=>`<button class="btn" ${id?`id="${id}"`:""}><i class="${cls}">${key}</i><span>${esc(label)}</span></button>`;
+const kv=(k,v,cls)=>`<div class="row kv"><span class="n">${esc(k)}</span><span class="v ${cls||""}">${v}</span></div>`;
+let S=null,tab="home";
+// A question in the screen's own frame: resolves to the text typed, true for a yes, or null.
+function ask(text,value,yes,danger){return new Promise(done=>{const d=$("ask"),typing=value!==undefined;
+  d.innerHTML=`<form class="pad" method="dialog"><p class="title" style="font-size:16px">${esc(text)}</p>${typing?`<input type="text" id="ask_in" style="margin-top:12px" autocomplete="off">`:""}
+    <div class="acts"><button class="btn" value="ok"><i class="${danger?"s":"a"}">${danger?"S":"A"}</i><span>${esc(yes)}</span></button><button class="btn" value=""><i class="b">B</i><span>${T.cancel}</span></button></div></form>`;
+  if(typing)$("ask_in").value=value;d.onclose=()=>done(d.returnValue==="ok"?(typing?$("ask_in").value.trim():true):null);d.returnValue="";d.showModal();if(typing)$("ask_in").select()})}
+
+// ---- tabs and the action bar
+const hints={home:()=>S&&S.console.menu?[["A","a",T.restart_menu,()=>menu({do:"restart"})]]:[],
+ games:()=>[["A","a",T.upload,()=>$("up_file").click()],["C","c",T.new_folder,newFolder],["B","b",T.up,goUp]],
+ trophies:()=>[["A","a",T.test_box,()=>api("ra",{popup:"SC64 Link"}).then(()=>toast(T.sent_box))]],saves:()=>[],setup:()=>[]};
+function show(name){tab=name;document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===name));
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===name));history.replaceState(null,"","#"+name);
+  drawHints();if(name==="games")list(cwd);if(name==="saves")saves();if(name==="trophies")trophies(true);if(name==="setup")setup()}
+function drawHints(){const h=hints[tab]();$("hints").innerHTML=h.map((x,i)=>`<button class="btn" data-i="${i}"><i class="${x[1]}">${x[0]}</i><span>${esc(x[2])}</span></button>`).join("");
+  $("hints").querySelectorAll("button").forEach(b=>b.onclick=h[b.dataset.i][3])}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>show(b.dataset.tab));
+setInterval(()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");$("clock").textContent=d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}).replace(",","")+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" "+d.getFullYear()},1000);
+
+// ---- status
+function render(){const s=S,r=s.ra,w=s.wifi,c=s.console;
+  $("sub").textContent=s.version+"  "+(w.setup?"192.168.4.1":w.ip);
+  const pct=r.total?Math.round(100*r.unlocked/r.total):0,count=r.total?`${r.unlocked} ${T.of} ${r.total} ${T.unlocked}`:"";
+  if(!s.cart.ready){$("h_title").textContent=T.no_console;$("h_sub").textContent=T.no_console_sub}
+  else if(c.menu){$("h_title").textContent=T.in_menu;$("h_sub").textContent=c.revision<0?T.menu_silent:T.in_menu_sub}
+  else{$("h_title").textContent=r.tracking?r.game:(c.title||T.playing);$("h_sub").textContent=r.tracking?(r.presence||T.playing):T.playing}
+  const live=r.tracking&&!c.menu;$("h_meter").hidden=!live;$("h_meter").firstChild.style.width=pct+"%";$("h_count").textContent=live?count:"";
+  $("h_rows").innerHTML=[kv(T.cart,s.cart.ready?"SummerCart64, "+T.fw+" "+esc(s.cart.firmware):"—"),
+    kv(T.wifi,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm"),kv(T.address,esc(w.ip)+" / "+esc(w.host)),
+    kv(T.clock,(s.time||"—")+", "+(s.clock?T.synced:T.notsynced)),kv(T.bridge,esc(w.ip)+":"+s.bridge.port+", "+s.bridge.sessions+" "+T.sessions),
+    c.menu?kv(T.menu_rev,c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"",
+    r.last_unlock?kv(T.trophies,esc(r.last_unlock)):""].join("");
+  // trophies
+  $("t_game").textContent=r.game||T.no_game;$("t_bar").style.width=pct+"%";$("t_count").textContent=count;$("t_head").textContent=r.game?r.game:T.last_game;
+  $("t_in").hidden=!r.user;$("t_out").hidden=!!r.user;$("t_user").textContent=r.user;
+  $("ra_on").setAttribute("aria-checked",r.enabled);$("ra_on").querySelector("em").textContent=r.enabled?T.on:T.off;
+  if(document.activeElement!==$("ra_label")&&!labelDirty)$("ra_label").value=r.label;
+  if(r.login===2&&Date.now()-loginAt>1500&&loginAt){loginAt=0;toast(T.badlogin,6000)}
+  if(tab==="trophies")trophies(false);
+  // setup, the parts that come with the status
+  $("w_now").innerHTML=kv(T.net,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm")+kv(T.address,esc(w.ip)+" / "+esc(w.host));
+  $("ha_rows").innerHTML=kv(T.ha_name,"_sc64link._tcp")+kv(T.ha_id,esc(s.id||"—"))+kv(T.ha_old,esc(w.ip)+":"+s.bridge.port);
+  $("ha_add").href="https://my.home-assistant.io/redirect/config_flow_start/?domain=sc64_link";
+  $("up_rows").innerHTML=kv(T.up_have,c.image?T.rev+" "+c.image:T.up_none)+kv(T.up_run,c.menu?(c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"—")+(c.state?kv(T.up_state,esc(c.state)):"");
+  $("up_auto").setAttribute("aria-checked",c.auto);$("up_auto").querySelector("em").textContent=c.auto?T.on:T.off;
+  $("sys_rows").innerHTML=kv(T.version,esc(s.version))+kv(T.uptime,dur(s.uptime))+kv(T.mem,s.memory.free+" KiB, PSRAM "+s.memory.psram+" KiB")+
+    kv(T.reset,esc(T.resets[s.reset]||"#"+s.reset))+kv(T.frames,r.frames+(r.skipped?" (+"+r.skipped+")":""));
+  const log=$("log"),bottom=log.scrollTop+log.clientHeight>=log.scrollHeight-8;log.textContent=s.log;if(bottom)log.scrollTop=log.scrollHeight;
+  const bd=$("backdrop");if(s.backdrop&&!bd.classList.contains("pic")){bd.style.backgroundImage=`url(${API}/backdrop.jpg?${backdropStamp})`;bd.classList.add("pic")}
+  if(!s.backdrop&&bd.classList.contains("pic")){bd.style.backgroundImage="";bd.classList.remove("pic")}
+  if(tab==="home")drawHints()}
+let backdropStamp=Date.now(),labelDirty=false,loginAt=0;
+function poll(){if(document.hidden)return;api("status").then(s=>{S=s;render()}).catch(()=>{$("sub").textContent="…"})}
+
+// ---- games: the SD card through the menu
+let cwd=store("cwd")||"/",entries=[];
+const join=(d,n)=>(d==="/"?"":d)+"/"+n,parent=p=>p.lastIndexOf("/")<=0?"/":p.slice(0,p.lastIndexOf("/"));
+function goUp(){if(cwd!=="/")list(parent(cwd))}
+async function list(path){$("g_path").textContent=path;$("g_flag").hidden=true;
+  try{const r=await api("fs?path="+q(path));cwd=path;store("cwd",cwd);
+    entries=r.entries.filter(e=>!e.n.startsWith(".")).sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n,undefined,{sensitivity:"base",numeric:true}));
+    $("g_count").textContent=entries.length+" "+T.items;
+    $("g_list").innerHTML=(path!=="/"?`<button class="row" data-up><span class="n dir">..</span><span class="v">[${T.up}]</span></button>`:"")+
+      (entries.length?entries.map((e,i)=>{const x=ext(e.n),cls=e.d?"dir":PIC.includes(x)?"pic":ROM.includes(x)?"":"dim";
+        return `<button class="row" data-i="${i}"><span class="n ${cls}">${esc(e.n)}</span><span class="v">${e.d?"["+T.dir+"]":bytes(e.s)}</span></button>`}).join("")
+       :`<div class="empty">${T.empty}</div>`);
+    $("g_list").querySelectorAll("button").forEach(b=>b.onclick=()=>{if("up" in b.dataset)return goUp();const e=entries[b.dataset.i];e.d?list(join(cwd,e.n)):sheetFor(e)})}
+  catch(e){if(e.status===409&&path!=="/")return list("/");$("g_flag").textContent=why(e);$("g_flag").hidden=false;$("g_list").innerHTML="";$("g_count").textContent=""}}
+async function newFolder(){const n=await ask(T.folder_name,"",T.new_folder);if(!n)return;try{await api("fs?op=mkdir&path="+q(join(cwd,n)),{x:1});list(cwd)}catch(e){toast(why(e))}}
+function send(path,blob,name){return new Promise((ok,no)=>{const f=new FormData();f.append("file",blob,name||"file");const x=new XMLHttpRequest();
+  x.open("POST",API+"/api/fs/file?path="+q(path));x.upload.onprogress=e=>{if(e.lengthComputable)toast(fmt(T.uploading,name||"")+" "+Math.round(100*e.loaded/e.total)+"%",0)};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j):no(Object.assign(new Error(j.error||x.status),{status:x.status,reason:j.error||""}))};
+  x.onerror=()=>no(new Error("network"));x.send(f)})}
+$("up_file").onchange=async e=>{for(const f of e.target.files){try{await send(join(cwd,f.name),f,f.name);toast(fmt(T.done_upload,f.name))}catch(err){toast(why(err),6000);break}}e.target.value="";list(cwd)};
+async function menu(what){try{await api("menu?"+new URLSearchParams(what),{x:1});return true}catch(e){toast(why(e));return false}}
+
+// ROM header: title at 0x20, game code at 0x3B. v64 and n64 files are byte-swapped.
+async function romInfo(path){const b=new Uint8Array(await(await fetch(file(path)+"&offset=0&length=64")).arrayBuffer());if(b.length<64)return null;
+  const o=b[0]===0x80?[0,1,2,3]:b[0]===0x37?[1,0,3,2]:b[0]===0x40?[3,2,1,0]:null;if(!o)return null;
+  const at=i=>b[(i&~3)+o[i&3]],str=(a,n)=>Array.from({length:n},(_,i)=>at(a+i)).map(c=>c>=32&&c<127?String.fromCharCode(c):" ").join("").trim();
+  return{title:str(0x20,20),code:str(0x3B,4)}}
+const coverDir=c=>`/menu/metadata/${c[0]}/${c[1]}/${c[2]}/${c[3]}`;
+let cur=null;
+async function sheetFor(e){const path=join(cwd,e.n),x=ext(e.n),d=$("sheet");cur={e,path};
+  let body=`<div class="pad"><div class="hero">${N64.includes(x)?`<div class="cover" id="sh_cover">${T.no_cover}</div>`:PIC.includes(x)?`<div class="cover" style="background-image:url('${file(path)}')"></div>`:""}
+    <div style="min-width:0"><p class="title" id="sh_title">${esc(e.n)}</p><div class="sub">${bytes(e.s)}<span id="sh_code"></span></div></div></div><div class="acts">`;
+  if(ROM.includes(x)&&x!=="ndd")body+=btn("A","a",T.play,"sh_play");
+  if(N64.includes(x))body+=btn("C","c",T.cover,"sh_cov")+btn("Z","z",T.cheats,"sh_cht")+btn("Z","z",T.save,"sh_sav");
+  if(TXT.includes(x))body+=btn("A","a",T.edit,"sh_edit");
+  if(PIC.includes(x))body+=btn("C","c",T.set_bg,"sh_bg");
+  body+=`<a class="btn" href="${file(path)}" download="${esc(e.n)}"><i class="z">↓</i><span>${T.download}</span></a>`+btn("Z","z",T.rename,"sh_ren")+btn("S","s",T.del,"sh_del")+btn("B","b",T.close,"sh_close");
+  d.innerHTML=body+`</div><div id="sh_more"></div></div>`;d.showModal();
+  const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn};
+  on("sh_close",()=>d.close());
+  on("sh_del",async()=>{if(!await ask(fmt(T.confirm_del,e.n),undefined,T.del,true))return;try{await api("fs?op=rm&path="+q(path),{x:1});d.close();list(cwd)}catch(err){toast(why(err))}});
+  on("sh_ren",async()=>{const n=await ask(T.new_name,e.n,T.rename);if(!n||n===e.n)return;try{await api("fs?op=mv&path="+q(path)+"&to="+q(join(cwd,n)),{x:1});d.close();list(cwd)}catch(err){toast(why(err))}});
+  on("sh_play",async()=>{if(await menu({do:"launch",path,start:1})){toast(fmt(T.started,e.n));d.close()}});
+  on("sh_edit",()=>editor(path,""));
+  on("sh_bg",async()=>{const img=await createImageBitmap(await(await fetch(file(path))).blob());background(img)});
+  if(!N64.includes(x))return;
+  const base=path.slice(0,path.lastIndexOf("."));
+  on("sh_cht",()=>editor(base+".datel.txt",T.cheats_note));
+  on("sh_sav",()=>saveSheet(base+".sav"));
+  const info=await romInfo(path).catch(()=>null);if(!info||cur.path!==path)return;
+  $("sh_title").textContent=info.title||e.n;$("sh_code").textContent=", "+T.rom_code+" "+info.code;
+  const dir=coverDir(info.code),cov=$("sh_cover");
+  fetch(file(dir+"/boxart_front.png")).then(r=>r.ok?r.blob():null).then(b=>{if(b&&cur.path===path){cov.style.backgroundImage=`url(${URL.createObjectURL(b)})`;cov.textContent=""}});
+  on("sh_cov",()=>{$("cover_file").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f)return;
+    try{const img=await createImageBitmap(f),k=Math.min(158/img.width,158/img.height,1),c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      const png=await new Promise(r=>c.toBlob(r,"image/png"));await api("fs?op=mkdir&path="+q(dir),{x:1});await send(dir+"/boxart_front.png",png,"boxart_front.png");
+      cov.style.backgroundImage=`url(${URL.createObjectURL(png)})`;cov.textContent="";toast(T.saved)}catch(err){toast(why(err),6000)}};$("cover_file").click()})}
+async function editor(path,note){const more=$("sh_more");let text="";try{const r=await fetch(file(path));if(r.ok)text=await r.text()}catch(e){}
+  more.innerHTML=`<label class="f">${esc(path.split("/").pop())}</label><textarea id="ed" spellcheck="false"></textarea>${note?`<p class="note">${esc(note)}</p>`:""}<div class="acts">${btn("A","a",T.apply,"ed_save")}</div>`;
+  $("ed").value=text;$("ed_save").onclick=async()=>{try{await send(path,new Blob([$("ed").value],{type:"text/plain"}),path.split("/").pop());toast(T.saved)}catch(e){toast(why(e),6000)}}}
+async function saveSheet(path){const more=$("sh_more"),name=path.split("/").pop();let size=-1;
+  try{const r=await fetch(file(path)+"&offset=0&length=1");if(r.ok)size=+r.headers.get("X-File-Size")}catch(e){}
+  more.innerHTML=`<label class="f">${esc(name)}</label>`+(size<0?`<p class="note">${T.save_none}</p>`:`<div class="row kv" style="padding-left:0"><span class="n">${T.size}</span><span class="v">${bytes(size)}</span></div>`)+
+    `<div class="acts">${size<0?"":`<a class="btn" href="${file(path)}" download="${esc(name)}"><i class="z">↓</i><span>${T.download}</span></a>`}${btn("C","c",size<0?T.upload:T.save_replace,"sv_up")}${size<0?"":btn("S","s",T.save_del,"sv_del")}</div>`;
+  $("sv_up").onclick=()=>{$("save_file").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f)return;try{await send(path,f,name);toast(T.saved);saveSheet(path)}catch(e){toast(why(e),6000)}};$("save_file").click()};
+  if($("sv_del"))$("sv_del").onclick=async()=>{if(!await ask(fmt(T.confirm_del,name),undefined,T.save_del,true))return;try{await api("fs?op=rm&path="+q(path),{x:1});saveSheet(path)}catch(e){toast(why(e))}}}
+
+// ---- the menu's background: its cache file is 640 x 480 RGBA5551, big-endian, after a 16-byte header
+async function background(img){try{const c=document.createElement("canvas");c.width=640;c.height=480;const g=c.getContext("2d"),k=Math.max(640/img.width,480/img.height);
+    g.drawImage(img,(640-img.width*k)/2,(480-img.height*k)/2,img.width*k,img.height*k);const px=g.getImageData(0,0,640,480).data,out=new DataView(new ArrayBuffer(16+640*480*2));
+    out.setUint32(0,0x424B4731);out.setUint32(4,640);out.setUint32(8,480);out.setUint32(12,640*480*2);
+    for(let i=0,o=16;i<px.length;i+=4,o+=2)out.setUint16(o,(px[i]>>3)<<11|(px[i+1]>>3)<<6|(px[i+2]>>3)<<1|1);
+    await api("fs?op=mkdir&path="+q("/menu/cache"),{x:1});await send("/menu/cache/background.data",new Blob([out.buffer]),"background.data");
+    const jpg=await new Promise(r=>c.toBlob(r,"image/jpeg",.8)),f=new FormData();f.append("file",jpg,"backdrop.jpg");await fetch(API+"/api/backdrop",{method:"POST",body:f});
+    backdropStamp=Date.now();$("backdrop").classList.remove("pic");poll();toast(T.bg_done,6000)}catch(e){toast(why(e),6000)}}
+$("bg_file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)background(await createImageBitmap(f))};
+$("bg_clear").onclick=async()=>{await fetch(API+"/api/backdrop",{method:"DELETE"}).catch(()=>{});try{await api("fs?op=rm&path="+q("/menu/cache/background.data"),{x:1})}catch(e){}poll();toast(T.saved)};
+
+// ---- trophies
+let items=[],achKey="";
+function trophies(force){if(!S)return;const key=S.ra.game+"|"+S.ra.unlocked;if(!force&&key===achKey)return;achKey=key;
+  api("achievements").then(a=>{items=a.slice().sort((x,y)=>y.u-x.u);
+    $("t_list").innerHTML=items.length?items.map(x=>`<div class="row${x.u?"":" locked"}">${x.b?`<img loading="lazy" alt="" src="${esc(x.b)}">`:""}<span class="n wrap">${esc(x.t)}<small>${esc(x.d)}</small></span><span class="v">${x.p} ${T.pts}</span></div>`).join(""):`<div class="empty">${T.no_ach}</div>`}).catch(()=>{achKey=""})}
+$("t_out").onsubmit=e=>{e.preventDefault();loginAt=Date.now();toast(T.logging);api("ra",{user:$("ra_user").value.trim(),password:$("ra_pass").value}).then(()=>{$("ra_pass").value="";poll()})};
+$("ra_on").onclick=()=>api("ra",{enable:S&&S.ra.enabled?0:1}).then(r=>{S.ra=r;render()});
+$("ra_label").oninput=()=>labelDirty=true;$("ra_label").onchange=()=>api("ra",{label:$("ra_label").value}).then(()=>{labelDirty=false;toast(T.saved)});
+$("t_in").insertAdjacentHTML("beforeend",`<div class="acts">${btn("S","s",T.logout,"logout")}</div>`);$("logout").onclick=()=>api("ra",{logout:1}).then(poll);
+
+// ---- saves
+function saves(){api("saves").then(s=>{$("s_list").innerHTML=s.files.length?s.files.map(f=>`<div class="row"><a class="n" style="color:inherit" href="${API}/saves/${q(f.name)}" download>${esc(f.name)}</a><span class="v">${bytes(f.size)}, ${esc(f.time)}</span><button class="tool" data-n="${esc(f.name)}">✕</button></div>`).join(""):`<div class="empty">${T.s_none}</div>`;
+    $("s_list").querySelectorAll("button").forEach(b=>b.onclick=async()=>{if(await ask(fmt(T.confirm_del,b.dataset.n),undefined,T.del,true))api("saves",{rm:b.dataset.n}).then(saves)})}).catch(()=>{});
+  api("fs?path="+q("/cpak_saves")).then(r=>{const f=r.entries.filter(e=>!e.d);$("s_card").innerHTML=f.length?f.map(e=>`<div class="row"><a class="n" style="color:inherit" href="${file("/cpak_saves/"+e.n)}" download="${esc(e.n)}">${esc(e.n)}</a><span class="v">${bytes(e.s)}</span></div>`).join(""):`<div class="empty">${T.s_card_none}</div>`})
+   .catch(e=>{$("s_card").innerHTML=`<div class="empty">${esc(e.status===409?T.s_card_none:why(e))}</div>`})}
+
+// ---- setup: the menu's config.ini as switches
+let ini=null;
+async function setup(){const box=$("m_body");
+  try{const r=await fetch(file("/menu/config.ini"));if(!r.ok)throw Object.assign(new Error("x"),{status:r.status,reason:(await r.json().catch(()=>({}))).error||""});ini=await r.text()}
+  catch(e){box.innerHTML=`<p class="note pad" style="margin:0">${esc(why(e))}</p>`;return}
+  const get=k=>{const m=ini.match(new RegExp("^"+k+"=(.*)$","m"));return m?m[1].trim():null};
+  const on=k=>["1","true","on","yes"].includes((get(k)||"").toLowerCase());
+  box.innerHTML=`<p class="note pad" style="margin:0;padding-bottom:4px">${T.m_note}</p>`+Object.keys(T.m).filter(k=>get(k)!==null||["ra_mirror_enabled","soundfx_enabled","bgm_enabled","force_progressive_scan","use_saves_folder","show_protected_entries"].includes(k))
+    .map(k=>`<button class="sw" role="switch" data-k="${k}" aria-checked="${on(k)}"><span>${esc(T.m[k][0])}${T.m[k][1]?`<small>${esc(T.m[k][1])}</small>`:""}</span><em>${on(k)?T.on:T.off}</em></button>`).join("")+
+    `<div class="pad" style="padding-top:4px"><div class="acts">${btn("A","a",T.m_save,"m_save")}</div></div>`;
+  box.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{const v=b.getAttribute("aria-checked")!=="true",k=b.dataset.k;b.setAttribute("aria-checked",v);b.querySelector("em").textContent=v?T.on:T.off;
+    ini=get(k)!==null?ini.replace(new RegExp("^"+k+"=.*$","m"),k+"="+(v?1:0)):ini.replace(/^\[menu\]\r?\n/m,m=>m+k+"="+(v?1:0)+"\n")});
+  $("m_save").onclick=async()=>{try{await send("/menu/config.ini",new Blob([ini],{type:"text/plain"}),"config.ini");await menu({do:"restart"});toast(T.saved)}catch(e){toast(why(e),6000)}}}
+$("scan").onclick=()=>{toast(T.searching,0);api("wifi/scan").then(n=>{toast(n.length?"":T.none,n.length?1:3000);
+  $("nets").innerHTML=n.map(x=>`<button class="row" data-s="${esc(x.ssid)}"><span class="n">${esc(x.ssid)}</span><span class="v">${x.rssi} dBm</span></button>`).join("");
+  $("nets").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("joinform").hidden=false;$("j_ssid").value=b.dataset.s;$("j_pass").focus()});$("joinform").hidden=false}).catch(e=>toast(why(e)))};
+$("joinform").onsubmit=e=>{e.preventDefault();toast(T.joining,0);api("wifi",{ssid:$("j_ssid").value,password:$("j_pass").value}).then(r=>toast(r.ok?fmt(T.joined,r.ip):T.joinfail,8000)).catch(()=>{})};
+$("up_auto").onclick=()=>api("menu?do=auto&on="+(S.console.auto?0:1),{x:1}).then(poll);
+$("up_rows").insertAdjacentHTML("afterend",`<div class="pad" style="padding:4px 12px 0"><div class="acts" style="margin-top:0">${btn("A","a",T.up_install,"up_install")}<label class="btn"><i class="c">C</i><span>${T.up_load}</span><input type="file" id="up_image" accept=".n64,.z64" hidden></label></div><p class="note">${T.up_note}</p></div>`);
+// A menu image is named sc64menu-revN.n64; the number is what the Link compares with the console's menu.
+$("up_image").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const m=f.name.match(/rev(\d+)/i),rev=m?m[1]:await ask(T.up_rev,"",T.apply);if(!rev)return;
+  const d=new FormData();d.append("file",f,f.name);toast(fmt(T.uploading,f.name),0);try{await api("menu/image?revision="+q(rev),d);toast(T.saved);poll()}catch(err){toast(why(err),6000)}};
+$("up_install").onclick=()=>menu({do:"install"}).then(ok=>{if(ok)toast(T.saved);poll()});
+$("restart_link").onclick=async()=>{if(await ask(T.confirm_restart,undefined,T.restart_link,true)){api("restart",{now:1}).catch(()=>{});toast(T.restarting,8000)}};
+
+show(["home","games","trophies","saves","setup"].includes(location.hash.slice(1))?location.hash.slice(1):"home");
+poll();setInterval(poll,2500);document.addEventListener("visibilitychange",poll);
+</script>
+</body>
+</html>

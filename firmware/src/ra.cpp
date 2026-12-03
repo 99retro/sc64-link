@@ -30,8 +30,11 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <setjmp.h>
+#include <vector>
 
 #include "cart.h"
+#include "json.h"
+#include "popup.h"
 #include "ra.h"
 #include "rc_client.h"
 #include "rc_consoles.h"
@@ -43,22 +46,25 @@ static const uint32_t BLOCK = 16, RAM_MAX = 8 * 1024 * 1024;
 // about 1.7 ms of the console's time per frame; sets seen so far need far less. The agent
 // stops at 256 ranges whatever happens.
 static const uint32_t MAX_BLOCKS = 240;
-static const uint32_t MAX_RANGES = MAX_BLOCKS + 2, SNAPSHOT_MAX = (2 * MAX_BLOCKS + 2) * BLOCK;
+static const uint32_t MAX_RANGES = MAX_BLOCKS + 2, SNAPSHOT_MAX = (2 * MAX_BLOCKS + 4) * BLOCK;
 static const uint16_t WANTED = 0xFFFF;
-static const uint32_t STATE_BLOCK = 0x30 / BLOCK;   // the agent's state: +0 due, +4 snapshots taken,
-static const uint32_t ST_SEQ = 4, ST_BUSY = 8;      // +8 times it found the cart port busy
+// The agent's state, two blocks at RDRAM 0x30: +4 snapshots taken, +0x10 VI_STATUS and
+// +0x14 VI_WIDTH as of that snapshot (agents from revision 2, which also draw overlays).
+static const uint32_t STATE_BLOCK = 0x30 / BLOCK, STATE_BLOCKS = 2, STATE_BYTES = STATE_BLOCKS * BLOCK;
+static const uint32_t ST_SEQ = 4, ST_VI_STATUS = 0x10, ST_VI_WIDTH = 0x14;
+static const uint32_t CB_REVISION = 0x0C, CB_OVERLAY = 0x800;
 static const uint32_t OS_MEM_SIZE = 0x318;          // libultra osMemSize
 static const uint32_t POLL_MS = 100, FRAME_MS = 5, PARK_MS = 5, PROBE_MS = 2000, STALE_MS = 5000;
 
 static rc_client_t *rc;
 static SemaphoreHandle_t state_lock;                // guards status and the login request
-static String status = "starting", want_user, want_password, want_token;
+static String status = "starting", want_user, want_password, want_token, want_popup, popup_label;
 static bool want_login, want_logout;
 static volatile bool enabled;                       // off: the agent is left idle, games run untouched
 
 static uint16_t *slot;                              // per RDRAM block: 0 unwanted, WANTED, or snapshot block + 1
 static uint8_t snapshot[SNAPSHOT_MAX];
-static uint32_t wanted, ranges, snapshot_bytes, last_seq, agent_busy;
+static uint32_t wanted, ranges, snapshot_bytes, last_seq, agent_revision, vi_status, vi_width;
 static uint32_t ram_size, list_gen;
 static bool list_changed, have_snapshot, full, in_frame;
 static jmp_buf frame_abort;
@@ -66,6 +72,19 @@ static jmp_buf frame_abort;
 // Debug aid: one 32-bit value (as RetroAchievements reads it) followed across every snapshot
 // we evaluate, to tell "the game never set it" from "we never saw it".
 static volatile uint32_t watch_address = 0xFFFFFFFF, watch_now, watch_seen, watch_changes;
+
+// What the menu on the console and the web pages show. The last game's list is kept after
+// the game closes: the menu can only ask while no game runs. Guarded by state_lock.
+struct Shown {
+    bool unlocked;
+    uint32_t points;
+    String title, description, badge;
+};
+static String shown_user, shown_game, shown_presence, shown_icon, unlock_title, unlock_text, unlock_badge;
+static uint32_t shown_game_id, shown_points, unlock_points, unlock_time, unlock_count;
+static uint32_t shown_unlocked, shown_total, shown_key = 0xFFFFFFFF;
+static std::vector<Shown> shown;
+static volatile int login_state;                    // of a login asked for: 0 idle or done, 1 in progress, 2 failed
 
 static String game_title, last_unlock;
 static uint32_t game_key[3];                        // ROM header CRC1, CRC2, ROM size
@@ -196,6 +215,20 @@ static void on_event(const rc_client_event_t *event, rc_client_t *) {
     switch (event->type) {
         case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
             last_unlock = String(event->achievement->title) + " (" + String(event->achievement->points) + " pts)";
+            {
+                char image[160] = "";
+                rc_client_achievement_get_image_url(event->achievement, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, image, sizeof image);
+                xSemaphoreTake(state_lock, portMAX_DELAY);
+                unlock_title = event->achievement->title;
+                unlock_text = event->achievement->description;
+                unlock_badge = image;
+                unlock_points = event->achievement->points;
+                unlock_time = time(nullptr);
+                unlock_count++;
+                String label = popup_label;
+                xSemaphoreGive(state_lock);
+                popup_show(label, last_unlock, event->achievement->description, image, agent_revision >= 2, vi_status, vi_width);
+            }
             logf("ra: UNLOCKED %s", last_unlock.c_str());
             break;
         case RC_CLIENT_EVENT_GAME_COMPLETED:
@@ -222,7 +255,7 @@ static bool write_list() {
         put32(list + count++ * 4, block * BLOCK | (blocks - 1));
         bytes += blocks * BLOCK;
     };
-    range(STATE_BLOCK, 1);
+    range(STATE_BLOCK, STATE_BLOCKS);
     // ponytail: walks the whole map (a few ms); the list only changes when rc_client reads somewhere new
     for (uint32_t block = 0, end = ram_size / BLOCK; block < end;) {
         if (!slot[block]) {
@@ -239,7 +272,7 @@ static bool write_list() {
         }
         range(first, blocks);
     }
-    range(STATE_BLOCK, 1);
+    range(STATE_BLOCK, STATE_BLOCKS);
     put32(list + count * 4, 0xFFFFFFFF);
 
     uint8_t stop[4], gen[4], blank[BLOCK];
@@ -266,8 +299,8 @@ static bool read_snapshot() {
     if (!cart_take(2000)) return false;
     bool ok = cart_read(MIRROR_BASE + CB_SNAPSHOT, snapshot, snapshot_bytes);
     cart_give(ok);
-    const uint8_t *head = snapshot, *tail = snapshot + snapshot_bytes - BLOCK;
-    if (!ok || be32(head) == 0xFFFFFFFF || memcmp(head, tail, BLOCK)) {
+    const uint8_t *head = snapshot, *tail = snapshot + snapshot_bytes - STATE_BYTES;
+    if (!ok || be32(head) == 0xFFFFFFFF || memcmp(head, tail, STATE_BYTES)) {
         have_snapshot = false;                      // none yet, or the agent wrote while we read
         return false;
     }
@@ -275,13 +308,14 @@ static bool read_snapshot() {
     bool fresh = !have_snapshot || seq != last_seq;
     have_snapshot = true;
     last_seq = seq;
-    agent_busy = be32(head + ST_BUSY);
+    vi_status = be32(head + ST_VI_STATUS);
+    vi_width = be32(head + ST_VI_WIDTH);
     return fresh;
 }
 
 struct Probe {
     bool agent;                                     // the menu installed the agent with this game
-    uint32_t key[3], list_gen;
+    uint32_t key[3], list_gen, revision;
     char title[21];
 };
 
@@ -295,6 +329,7 @@ static bool probe(Probe &p) {
     p.key[1] = be32(header + 0x14);
     p.key[2] = be32(block + 8);
     p.list_gen = be32(block + CB_LIST_GEN);
+    p.revision = be32(block + CB_REVISION);
     // The menu itself (CRC 0) can sit under a stale control block left by the last game.
     p.agent = !memcmp(block, "SC64RA03", 8) && be32(header) == 0x80371240 && (p.key[0] || p.key[1]);
     memcpy(p.title, header + 0x20, 20);
@@ -348,7 +383,8 @@ static void park_agent() {
     if (!cart_take(2000)) return;
     bool ok = cart_read(MIRROR_BASE, block, sizeof block) && cart_read(MIRROR_BASE + CB_LIST, first, 4);
     if (ok && !memcmp(block, "SC64RA03", 8) && !first[0]) {
-        ok = cart_write(MIRROR_BASE + CB_LIST, stop, 4);
+        uint8_t none[4] = {};
+        ok = cart_write(MIRROR_BASE + CB_LIST, stop, 4) && cart_write(MIRROR_BASE + CB_OVERLAY, none, 4);
         if (ok) logf("ra: agent parked");
     }
     cart_give(ok);
@@ -356,6 +392,7 @@ static void park_agent() {
 
 static void unload_game() {
     if (game_loaded) logf("ra: %s closed", game_title.c_str());
+    popup_clear();
     rc_client_unload_game(rc);
     game_loaded = false;
     game_title = "";
@@ -369,6 +406,8 @@ static bool start_game(const Probe &p) {
     // Two different snapshots prove the agent is running; osMemSize in them says how much
     // RAM the console has.
     ram_size = RAM_MAX;
+    uint8_t none[4] = {};                           // a box left up by a Link that restarted
+    if (cart_take(2000)) cart_give(cart_write(MIRROR_BASE + CB_OVERLAY, none, 4));
     want(OS_MEM_SIZE / BLOCK);
     uint32_t changes = 0;
     for (uint32_t start = millis(); changes < 2 && millis() - start < 5000; delay(FRAME_MS)) {
@@ -392,6 +431,7 @@ static bool start_game(const Probe &p) {
     rc_client_get_user_game_summary(rc, &summary);
     game_title = rc_client_get_game_info(rc)->title;
     memcpy(game_key, p.key, sizeof game_key);
+    agent_revision = p.revision;
     game_loaded = true;
     frames = aborted_frames = 0;
     logf("ra: %s, %lu of %lu achievements unlocked, watching %lu blocks (%lu MiB console)", game_title.c_str(),
@@ -411,6 +451,7 @@ static void do_login(const String &user, const String &password, const String &t
     } else {
         rc_client_begin_login_with_token(rc, user.c_str(), token.c_str(), on_done, &result);
     }
+    login_state = result == RC_OK ? 0 : 2;
     if (result != RC_OK) return;
     const rc_client_user_t *info = rc_client_get_user_info(rc);
     Preferences prefs;
@@ -431,7 +472,107 @@ static void frame() {
     in_frame = false;
 }
 
+// The last game's list outlives a restart of the Link: one line for the game, one per
+// achievement, fields separated by tabs.
+static const char *const SHOWN_FILE = "/ra/last";
+
+static String flat(const String &text) {
+    String out = text;
+    out.replace('\t', ' ');
+    out.replace('\n', ' ');
+    return out;
+}
+
+static void save_shown() {                           // with state_lock taken
+    LittleFS.mkdir("/ra");
+    File f = LittleFS.open(SHOWN_FILE, "w");
+    if (!f) return;
+    f.printf("%s\t%lu\t%lu\t%lu\t%lu\t%s\n", flat(shown_game).c_str(), (unsigned long)shown_unlocked, (unsigned long)shown_total,
+             (unsigned long)shown_game_id, (unsigned long)shown_points, flat(shown_icon).c_str());
+    for (const Shown &a : shown) {
+        f.printf("%d\t%lu\t%s\t%s\t%s\n", a.unlocked ? 1 : 0, (unsigned long)a.points, flat(a.title).c_str(),
+                 flat(a.description).c_str(), flat(a.badge).c_str());
+    }
+}
+
+static void load_shown() {
+    File f = LittleFS.open(SHOWN_FILE, "r");
+    if (!f) return;
+    auto field = [](String &line) {
+        int tab = line.indexOf('\t');
+        String value = tab < 0 ? line : line.substring(0, tab);
+        line = tab < 0 ? "" : line.substring(tab + 1);
+        return value;
+    };
+    String line = f.readStringUntil('\n');
+    shown_game = field(line);
+    shown_unlocked = field(line).toInt();
+    shown_total = field(line).toInt();
+    shown_game_id = field(line).toInt();
+    shown_points = field(line).toInt();
+    shown_icon = field(line);
+    while (f.available() && shown.size() < 400) {
+        line = f.readStringUntil('\n');
+        Shown a;
+        a.unlocked = field(line).toInt() != 0;
+        a.points = field(line).toInt();
+        a.title = field(line);
+        a.description = field(line);
+        a.badge = field(line);
+        if (a.title.length()) shown.push_back(a);
+    }
+}
+
+// Keep `shown` current: the list is rebuilt when the game or the number unlocked changes.
+static void refresh_shown() {
+    const rc_client_user_t *info = rc_client_get_user_info(rc);
+    String user = info ? info->display_name : "";
+    std::vector<Shown> list;
+    rc_client_user_game_summary_t summary = {};
+    uint32_t key = shown_key;
+    if (game_loaded) {
+        rc_client_get_user_game_summary(rc, &summary);
+        key = rc_client_get_game_info(rc)->id * 1000 + summary.num_unlocked_achievements;
+        rc_client_achievement_list_t *all = key == shown_key ? nullptr : rc_client_create_achievement_list(
+            rc, RC_CLIENT_ACHIEVEMENT_CATEGORY_PROMOTED, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
+        for (uint32_t b = 0; all && b < all->num_buckets; b++) {
+            for (uint32_t i = 0; i < all->buckets[b].num_achievements; i++) {
+                const rc_client_achievement_t *a = all->buckets[b].achievements[i];
+                if (a->id >= 101000000) continue;                   // the client's own warnings ("Unknown Emulator")
+                char badge[160] = "";
+                rc_client_achievement_get_image_url(a, a->unlocked ? RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED : RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE,
+                                                    badge, sizeof badge);
+                list.push_back({a->unlocked != 0, a->points, a->title, a->description, badge});
+            }
+        }
+        if (all) rc_client_destroy_achievement_list(all);
+    }
+    char presence[160] = "", icon[160] = "";
+    if (game_loaded) {
+        rc_client_get_rich_presence_message(rc, presence, sizeof presence);
+        rc_client_game_get_image_url(rc_client_get_game_info(rc), icon, sizeof icon);
+    }
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    shown_user = user;
+    shown_presence = presence;
+    if (game_loaded) {
+        shown_game = game_title;
+        shown_icon = icon;
+        shown_game_id = rc_client_get_game_info(rc)->id;
+        shown_points = summary.points_unlocked;
+        shown_unlocked = summary.num_unlocked_achievements;
+        shown_total = summary.num_promoted_achievements;
+        if (key != shown_key) {
+            shown.swap(list);
+            save_shown();
+        }
+        shown_key = key;
+    }
+    xSemaphoreGive(state_lock);
+}
+
 static void describe() {
+    refresh_shown();
     String text;
     const rc_client_user_t *info = rc_client_get_user_info(rc);
     if (!enabled) {
@@ -449,8 +590,7 @@ static void describe() {
             text += "\n  memory: " + String(snapshot_bytes) + " bytes in " + String(ranges) + " ranges per frame (about " +
                     String(ranges * 4 + snapshot_bytes / 5) + " us of the console's time), " + String(wanted) + "/" +
                     String(MAX_BLOCKS) + " blocks";
-            text += "\n  frames: " + String(frames) + " evaluated, " + String(aborted_frames) + " skipped, cart port busy " +
-                    String(agent_busy) + " times";
+            text += "\n  frames: " + String(frames) + " evaluated, " + String(aborted_frames) + " skipped";
         } else {
             text += "\n  no game with the RetroAchievements agent running";
         }
@@ -547,6 +687,15 @@ static void ra_task(void *) {
         }
         if (!game_loaded) continue;
         if (list_changed && !write_list()) continue;
+        xSemaphoreTake(state_lock, portMAX_DELAY);       // a test box asked for on the web page
+        String popup = want_popup;
+        want_popup = "";
+        xSemaphoreGive(state_lock);
+        if (popup.length()) {                            // with the game's icon, to try the whole path
+            char image[160] = "";
+            rc_client_game_get_image_url(rc_client_get_game_info(rc), image, sizeof image);
+            popup_show("SC64 LINK", popup, game_title, image, agent_revision >= 2, vi_status, vi_width);
+        }
         if (read_snapshot()) {
             alive = millis();
             uint8_t raw[4];
@@ -575,7 +724,10 @@ void ra_begin() {
     Preferences prefs;
     prefs.begin("ra", true);
     enabled = prefs.getBool("on", false);
+    popup_label = prefs.getString("label", "ACHIEVEMENT UNLOCKED");
     prefs.end();
+    load_shown();
+    popup_begin();
     rc = rc_client_create(read_memory, server_call);
     rc_client_set_hardcore_enabled(rc, 0);          // softcore only, see the note at the top
     rc_client_set_event_handler(rc, on_event);
@@ -585,7 +737,70 @@ void ra_begin() {
     xTaskCreate(ra_task, "ra", 32768, nullptr, 1, nullptr);
 }
 
+// One field of a text sent to the menu: no separators, no control characters, cut to fit.
+static String field(const String &text, unsigned limit) {
+    String out = text.substring(0, limit);
+    for (unsigned i = 0; i < out.length(); i++) {
+        if (out[i] == '|' || (uint8_t)out[i] < 0x20) out[i] = ' ';
+    }
+    return out;
+}
+
+String ra_menu_status() {
+    if (!state_lock) return "0||0||0|0|0";
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    String text = String(enabled ? 1 : 0) + "|" + field(shown_user, 32) + "|" + String(login_state) + "|" + field(shown_game, 48) +
+                  "|" + String(shown_unlocked) + "|" + String(shown_total) + "|" + String(shown.size());
+    xSemaphoreGive(state_lock);
+    return text;
+}
+
+// For the web interface. "tracking": a game with the agent is running and being evaluated.
+String ra_json() {
+    if (!state_lock) return "{}";
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    String text = String("{\"enabled\":") + json((bool)enabled) + ",\"user\":" + json(shown_user) + ",\"login\":" +
+                  String(login_state) + ",\"tracking\":" + json(game_loaded) + ",\"game\":" + json(shown_game) +
+                  ",\"unlocked\":" + String(shown_unlocked) + ",\"total\":" + String(shown_total) + ",\"presence\":" +
+                  json(shown_presence) + ",\"last_unlock\":" + json(last_unlock) + ",\"label\":" + json(popup_label) +
+                  ",\"frames\":" + String(frames) + ",\"skipped\":" + String(aborted_frames) + ",\"bytes\":" +
+                  String(snapshot_bytes) + ",\"ranges\":" + String(ranges) + ",\"draws\":" + json(agent_revision >= 2) +
+                  ",\"game_id\":" + String(shown_game_id) + ",\"icon\":" + json(shown_icon) + ",\"points\":" + String(shown_points) +
+                  // The last unlock since the Link started; "count" goes up by one with each.
+                  ",\"unlock\":{\"count\":" + String(unlock_count) + ",\"title\":" + json(unlock_title) + ",\"description\":" +
+                  json(unlock_text) + ",\"points\":" + String(unlock_points) + ",\"badge\":" + json(unlock_badge) + ",\"time\":" +
+                  String(unlock_time) + "}}";
+    xSemaphoreGive(state_lock);
+    return text;
+}
+
+// [{"u":unlocked,"p":points,"t":title,"d":description,"b":badge URL}] of the last game tracked.
+String ra_achievements_json() {
+    String text = "[";
+    if (!state_lock) return "[]";
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    for (size_t i = 0; i < shown.size(); i++) {
+        text += String(i ? "," : "") + "{\"u\":" + json(shown[i].unlocked) + ",\"p\":" + String(shown[i].points) + ",\"t\":" +
+                json(shown[i].title) + ",\"d\":" + json(shown[i].description) + ",\"b\":" + json(shown[i].badge) + "}";
+    }
+    xSemaphoreGive(state_lock);
+    return text + "]";
+}
+
+String ra_menu_items(int first, int count) {
+    String text = String(first);
+    if (!state_lock) return text;
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    for (int i = max(first, 0); i < first + count && i < (int)shown.size(); i++) {
+        text += String("|") + (shown[i].unlocked ? "1" : "0") + "\t" + String(shown[i].points) + "\t" + field(shown[i].title, 48) +
+                "\t" + field(shown[i].description, 104);
+    }
+    xSemaphoreGive(state_lock);
+    return text;
+}
+
 void ra_login(const String &user, const String &password, const String &token) {
+    login_state = 1;
     xSemaphoreTake(state_lock, portMAX_DELAY);
     want_user = user;
     want_password = password;
@@ -602,6 +817,21 @@ void ra_enable(bool on) {
     logf("ra: turned %s", on ? "on" : "off");
 }
 
+void ra_label(const String &label) {
+    Preferences prefs;
+    prefs.begin("ra");
+    prefs.putString("label", label);
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    popup_label = label;
+    xSemaphoreGive(state_lock);
+}
+
+void ra_popup(const String &text) {
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    want_popup = text;
+    xSemaphoreGive(state_lock);
+}
+
 void ra_watch(uint32_t address) {
     watch_address = 0xFFFFFFFF;
     watch_now = watch_seen = watch_changes = 0;
@@ -609,6 +839,7 @@ void ra_watch(uint32_t address) {
 }
 
 void ra_logout() {
+    login_state = 0;
     xSemaphoreTake(state_lock, portMAX_DELAY);
     want_logout = true;
     xSemaphoreGive(state_lock);
