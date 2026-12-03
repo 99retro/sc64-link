@@ -11,6 +11,8 @@
 //     picking a network and typing its password with the controller.
 //   - Copies the running game's save off the cart whenever it changes; http://<ip>/saves
 //     lists the copies (current + previous version of each) for download.
+//   - RetroAchievements for games started with the menu's memory-mirror agent (ra.cpp);
+//     http://<ip>/ra to log in.
 //   - http://<ip>/ shows status and log, /wifi changes the network, ArduinoOTA updates it.
 //
 // The native USB port is the cart's, so the console log is on UART0 (the COM connector).
@@ -32,7 +34,11 @@
 
 #include "usb/usb_host.h"
 
-static const char *FW_VERSION = "0.4.3";
+#include "cart.h"
+#include "ra.h"
+
+static const char *FW_VERSION = "0.6.2";
+const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
 static const int USB_CHUNK = 4096;           // multiple of the bulk packet size
@@ -52,7 +58,8 @@ static QueueHandle_t new_devs;
 static usb_host_client_handle_t client;
 static usb_device_handle_t dev;
 static usb_transfer_t *ctl, *bin, *bout;
-static volatile bool gone, cart_ready, provisioning, clock_synced;
+static volatile bool gone, provisioning, clock_synced;
+volatile bool cart_ready;
 static volatile bool stream_dirty = true;    // someone else used the cart; listener must reset first
 static volatile uint32_t sessions, menu_seen;
 static uint8_t ep_in = 0x81, ep_out = 0x02, modem;
@@ -61,7 +68,7 @@ static uint8_t rxbuf[USB_CHUNK];
 static int rxn, rxp;
 static uint32_t next_rtc_sync;
 
-static void logf(const char *fmt, ...) {
+void logf(const char *fmt, ...) {
     char line[200];
     va_list args;
     va_start(args, fmt);
@@ -174,15 +181,18 @@ static bool sc64_reset() {
     return ok;
 }
 
-// Send a command with no payload, return response length (-1 transport error, -2 ERR).
-// Up to cap bytes of the response land in resp, the rest is discarded.
-static int cmd(char id, uint32_t arg0, uint32_t arg1, uint8_t *resp, uint32_t cap) {
+// Send a command (payload up to USB_CHUNK - 12 bytes), return the response length
+// (-1 transport error, -2 ERR). Up to cap bytes of the response land in resp, the rest is
+// discarded.
+static int cmd(char id, uint32_t arg0, uint32_t arg1, uint8_t *resp, uint32_t cap, const uint8_t *data = nullptr,
+               uint32_t length = 0) {
     uint8_t *p = bout->data_buffer;
     memcpy(p, "CMD", 3);
     p[3] = id;
     put32(p + 4, arg0);
     put32(p + 8, arg1);
-    bout->num_bytes = 12;
+    if (length) memcpy(p + 12, data, length);
+    bout->num_bytes = 12 + length;
     bout->bEndpointAddress = ep_out;
     if (!run(bout, false)) return -1;
     for (;;) {
@@ -567,6 +577,36 @@ template <typename Sink> static bool mem_read(uint32_t address, uint32_t length,
     return true;
 }
 
+// ---------------------------------------------------------------- cart access for other modules (cart.h)
+
+bool cart_take(uint32_t wait_ms) {
+    if (!cart_ready || !xSemaphoreTake(cart_lock, pdMS_TO_TICKS(wait_ms))) return false;
+    if (stream_dirty) {
+        if (!sc64_reset()) {
+            xSemaphoreGive(cart_lock);
+            return false;
+        }
+        stream_dirty = false;
+    }
+    return true;
+}
+
+void cart_give(bool ok) {
+    if (!ok) stream_dirty = true;
+    xSemaphoreGive(cart_lock);
+}
+
+bool cart_read(uint32_t address, uint8_t *dst, uint32_t length) {
+    return mem_read(address, length, [&](const uint8_t *d, uint32_t n) {
+        memcpy(dst, d, n);
+        dst += n;
+    });
+}
+
+bool cart_write(uint32_t address, const uint8_t *src, uint32_t length) {
+    return length <= (uint32_t)USB_CHUNK - 12 && cmd('M', address, length, nullptr, 0, src, length) == 0;
+}
+
 // Where a save type (SC64 SAVE_TYPE config value) lives in the cart's memory space.
 static bool save_area(uint32_t type, uint32_t &address, uint32_t &length, const char *&extension) {
     const uint32_t EEPROM = 0x05002000, SDRAM_SAVE = 0x03FE0000;
@@ -714,6 +754,9 @@ static void page_status() {
     s += "menu: " + (menu_seen ? "asked for status " + String((millis() - menu_seen) / 1000) + " s ago" : String("has not asked for status")) + "\n";
     s += "wifi: " + (provisioning ? String("setup access point") : WiFi.SSID() + " " + WiFi.localIP().toString() +
                                                                        " " + String(WiFi.RSSI()) + " dBm") + "\n";
+    String ra = ra_status();                    // the first lines; /ra has the achievement list
+    int cut = ra.indexOf("\n\n");
+    s += "retroachievements: " + (cut < 0 ? ra : ra.substring(0, cut)) + "\n";
     s += "uptime: " + String(millis() / 1000) + " s\n\n" + log;
     web.send(200, "text/plain; charset=utf-8", s);
 }
@@ -734,6 +777,33 @@ static void page_saves() {
     }
     s += "</table><p>" + String(LittleFS.usedBytes() / 1024) + " of " + String(LittleFS.totalBytes() / 1024) + " KiB used";
     web.send(200, "text/html", s);
+}
+
+// RetroAchievements account. The password is only used to obtain a token, which is what
+// the Link keeps; a token can also be posted directly (`token` field).
+static void page_ra() {
+    if (web.hasArg("watch")) ra_watch(strtoul(web.arg("watch").c_str(), nullptr, 16));   // /ra?watch=f6a4c
+    if (web.method() == HTTP_POST) {
+        if (web.hasArg("logout")) {
+            ra_logout();
+        } else if (web.hasArg("enable")) {
+            ra_enable(web.arg("enable") == "1");
+        } else if (web.arg("user").length() && (web.arg("password").length() || web.arg("token").length())) {
+            logf("ra: login requested from %s", web.client().remoteIP().toString().c_str());
+            ra_login(web.arg("user"), web.arg("password"), web.arg("token"));
+        }
+        web.sendHeader("Location", "/ra");
+        return web.send(303);
+    }
+    web.send(200, "text/html",
+             "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>SC64 Link</title>"
+             "<h1>RetroAchievements</h1><pre>" + ra_status() + "</pre>"
+             "<form method=post><p><label>User<br><input name=user required></label>"
+             "<p><label>Password<br><input name=password type=password></label><p><button>Log in</button></form>"
+             "<form method=post><button name=enable value=1>Turn on</button> "
+             "<button name=enable value=0>Turn off</button> <button name=logout value=1>Log out</button></form>"
+             "<p>Experimental: the memory agent shares the cartridge port with the game and can crash it. "
+             "Leave it off for normal play.");
 }
 
 static void page_wifi() {
@@ -808,6 +878,12 @@ void setup() {
     MDNS.addService("sc64", "tcp", BRIDGE_PORT);
     web.on("/", page_status);
     web.on("/wifi", page_wifi);
+    web.on("/ra", page_ra);
+    web.on("/ra/set", [] {
+        File set = LittleFS.open("/ra/set.json", "r");
+        if (!set) return web.send(404, "text/plain", "no achievement set fetched yet");
+        web.streamFile(set, "application/json");
+    });
     web.on("/saves", page_saves);
     web.serveStatic("/saves/", LittleFS, "/saves/");
     web.begin();
@@ -815,6 +891,7 @@ void setup() {
     ArduinoOTA.begin();
     xTaskCreate(bridge_task, "bridge", 8192, nullptr, 3, nullptr);
     xTaskCreate(listen_task, "listen", 8192, nullptr, 2, nullptr);
+    ra_begin();
 }
 
 void loop() {

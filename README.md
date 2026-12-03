@@ -22,6 +22,11 @@ N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (sc64deployer, Home Assistan
   ([screen](tela-link.png)). From there "A: Wi-Fi setup" lists the networks in range and
   takes the password on an on-screen keyboard. A network is only saved once the Link has
   joined it; a wrong password leaves it on the network it had.
+- **RetroAchievements** (softcore): games started by the menu's memory agent
+  (`feat/ra-link`, `ra_mirror_enabled=1` in `sd:/menu/config.ini`) are identified by ROM
+  hash and their achievements evaluated on the Link with rcheevos; unlocks go to your
+  account. Log in at `http://sc64link.local/ra`, which also lists the achievements and
+  what the game is doing. See [RetroAchievements](#retroachievements).
 - **Status page**: `http://sc64link.local/` shows cart, Wi-Fi and the log.
 
 Checked on a real console: the Link screens on the TV (captured through the menu), joining
@@ -85,6 +90,37 @@ tools/menu_text.py reboot                                                # and b
 `upload` leaves the cart in "boot the ROM in memory" mode until the cart loses power, and
 the Link keeps the cart powered. Send config 5 = 0 (or `sc64deployer reset`) to go back to
 loading the menu from the SD card.
+
+## RetroAchievements
+
+The N64's RAM is not visible on the cartridge bus. The menu fork installs a small agent
+with the game: once per video frame it copies the RAM ranges named in a list into a
+snapshot in cart memory. The Link runs
+[rcheevos](https://github.com/RetroAchievements/rcheevos) (`rc_client`), learns from it
+which bytes the achievement set reads, writes that list to the cart and evaluates the set
+on the snapshots it pulls over USB (`firmware/src/ra.cpp`).
+
+- The agent copies with the console's interrupts held off and hands the cartridge port
+  back as it found it, so the game never sees a transfer that is not its own. The price is
+  the console's time: about 4 us per range and 0.2 us per byte, every frame (Mario Kart 64:
+  768 bytes in 35 ranges, about 0.3 ms). The Link caps a set at 240 16-byte blocks;
+  achievements that need more are switched off, not guessed at.
+- The Link sees most frames, not all (about 55 of 60 per second), so an achievement that
+  hinges on a single frame can be missed, and one that requires something *not* to happen
+  can in principle be granted when the forbidden thing fell on a frame it did not see.
+  Softcore only.
+- A frame is never evaluated on memory that has not arrived: when a pointer leads
+  somewhere that is not in the snapshot yet, the frame is dropped and the range added.
+- Debugging a set: `GET /ra/set` returns the achievement definitions as the server sent
+  them, and `/ra?watch=<address>` (hex, as RetroAchievements writes it) follows that 32-bit
+  value on every frame the Link evaluates: the page then shows its value, every bit seen
+  set and how often it changed. That tells "the game never did it" from "the Link missed it".
+- Anything else that holds the cart (a `sc64deployer` session on the bridge, an update of
+  the Link) stops the evaluation for as long as it lasts.
+- The server marks the Link as an unknown emulator ("Hardcore unlocks cannot be earned").
+- The first start of a game hashes its ROM over USB (about a second per MiB); the hash is
+  then remembered.
+- ROMs above 56 MiB leave no room for the mirror and get no agent.
 
 ## Limits
 
