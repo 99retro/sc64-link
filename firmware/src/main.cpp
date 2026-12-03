@@ -887,10 +887,11 @@ static void check_menu() {
     }
     if ((int32_t)(millis() - next) < 0) return;
     next = millis() + 15000;
-    if (menu_revision < 0) {
-        // The header says "menu" from the moment the cart loads it. Nothing is touched until
-        // the menu itself answers something: writing to cart memory while it boots, or while
-        // it sits on an error screen, would only make things worse.
+    {
+        // Asked every time: the menu can have been replaced or restarted since. The header
+        // says "menu" from the moment the cart loads it, so nothing is touched until the menu
+        // itself answers something: writing to cart memory while it boots, or while it sits
+        // on an error screen, would only make things worse.
         String answer;
         bool alive = false;
         if (menu_ask("version", "version ", answer, 1500, &alive)) {
@@ -898,6 +899,7 @@ static void check_menu() {
         } else {
             stream_dirty = true;
             if (!alive) {
+                menu_revision = -1;
                 menu_state = "the menu does not answer (starting, or stopped on an error)";
                 return;
             }
@@ -1090,6 +1092,11 @@ static void api_fs() {
         cart_give(true);
         if (!request.length()) return web.send(400, "text/plain", "bad op");
         return ok ? send_json("{\"ok\":true}") : fs_fail(error);
+    }
+    // Menus before revision 4 stop on an assertion when asked to list an empty directory.
+    if (menu_revision < 4) {
+        cart_give(true);
+        return fs_fail(menu_revision < 0 ? "" : "The menu on the console is too old for this. Install the update: Setup, Menu updates.");
     }
     bool ok = menu_fs("fs-ls " + path, 15000, bytes, count, error);
     char *listing = ok ? (char *)ps_malloc(bytes + 1) : nullptr;
