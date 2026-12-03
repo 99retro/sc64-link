@@ -774,6 +774,19 @@ String ra_json() {
     return text;
 }
 
+uint32_t ra_unlock_count() { return unlock_count; }
+
+// The last unlock as an event: {"event_type":"unlocked","title",...,"game"}.
+String ra_unlock_json() {
+    if (!state_lock) return "{}";
+    xSemaphoreTake(state_lock, portMAX_DELAY);
+    String text = String("{\"event_type\":\"unlocked\",\"title\":") + json(unlock_title) + ",\"description\":" + json(unlock_text) +
+                  ",\"points\":" + String(unlock_points) + ",\"badge\":" + json(unlock_badge) + ",\"time\":" + String(unlock_time) +
+                  ",\"game\":" + json(shown_game) + "}";
+    xSemaphoreGive(state_lock);
+    return text;
+}
+
 // [{"u":unlocked,"p":points,"t":title,"d":description,"b":badge URL}] of the last game tracked.
 String ra_achievements_json() {
     String text = "[";

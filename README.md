@@ -37,8 +37,13 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
   first. See [Web interface](#web-interface).
 - **Menu updates without pulling the SD card**: the Link keeps an image of the menu and
   installs it when the console's menu is older.
-- **Home Assistant**: [ha-sc64-link](https://github.com/hudsonbrendon/ha-sc64-link), a
-  native integration with auto-discovery (the Link announces `_sc64link._tcp`).
+- **MQTT**: the Link publishes what the console is doing (game, activity, achievements,
+  each unlock) to a broker of yours and takes commands from it, so Node-RED, openHAB, a
+  script or Home Assistant can follow along. Home Assistant finds it by itself (MQTT
+  discovery), nothing to install. See [MQTT](#mqtt).
+- **Home Assistant, the other way**: [ha-sc64-link](https://github.com/hudsonbrendon/ha-sc64-link),
+  a native integration with auto-discovery (the Link announces `_sc64link._tcp`), for
+  those without a broker.
 - **Updates over Wi-Fi**: `pio run -e ota -t upload`.
 
 Checked on a real console: the screens on the TV (captured through the menu), joining a
@@ -72,7 +77,7 @@ the web interface took 10 s.
   test box, and the achievements with their badges.
 - **Saves**: the copies the Link keeps, and the Controller Pak dumps on the SD card.
 - **Setup**: the menu's settings as switches (its `config.ini`), the background picture of
-  the menu (any picture; converted in the browser), Wi-Fi, Home Assistant, menu updates,
+  the menu (any picture; converted in the browser), Wi-Fi, MQTT, Home Assistant, menu updates,
   system information, the log.
 
 The SD card belongs to the console, so files are reached through the menu: file screens
@@ -100,6 +105,43 @@ authentication.
 | `GET /api/saves`, `POST` with `rm=` | The Link's save copies; the files are under `/saves/`. |
 | `POST /api/backdrop`, `DELETE` | The picture behind the web interface. |
 | `POST /api/restart` | Restart the Link. |
+| `GET /api/mqtt`, `POST` with `enabled=`, `host=`, `port=`, `user=`, `password=`, `base=`, `discovery=` | MQTT settings and whether the broker is connected. An empty password keeps the stored one; it is never sent back. |
+
+## MQTT
+
+Off until a broker is set: **Setup > MQTT** in the web interface (address, port, user and
+password if the broker asks for them). Plain MQTT over TCP; no TLS. With the base topic
+left as `sc64link`:
+
+| Topic | What |
+|---|---|
+| `sc64link/status` | `online` / `offline` (last will), retained. |
+| `sc64link/state` | JSON, retained, every 5 s and right after a command. |
+| `sc64link/unlock` | JSON, once per achievement unlocked. |
+| `sc64link/set/achievements` | `ON` / `OFF`: evaluate achievements, or leave games untouched. |
+| `sc64link/set/popup` | Any text: drawn in a box over the running game. |
+| `sc64link/set/restart` | Anything: restart the Link. |
+
+```json
+{"version":"0.9.0","cart":true,"console":"MARIOKART64","menu":false,"ip":"192.168.1.50","rssi":-40,
+ "ra":{"enabled":true,"user":"you","tracking":true,"game":"Mario Kart 64","presence":"Racing in Mushroom Cup",
+       "unlocked":2,"total":72,"points":6,
+       "unlock":{"count":1,"title":"...","description":"...","points":3,"badge":"https://...","time":1796300000}}}
+```
+
+`console` is `menu` while the menu is up, else the title in the ROM header. An unlock:
+
+```json
+{"event_type":"unlocked","title":"...","description":"...","points":3,"badge":"https://...","time":1796300000,"game":"Mario Kart 64"}
+```
+
+**Home Assistant**: with discovery on (the default), the Link announces a device under
+`homeassistant/device/sc64link_<id>/config` and its entities show up through the MQTT
+integration: game, activity, achievements unlocked and total, points, last achievement,
+console, Wi-Fi signal, playing, cartridge, an achievements switch, an event per unlock, a
+notify entity that writes on the TV, and buttons for a test box and a restart. Turning
+discovery or MQTT off takes them away again. Checked against Mosquitto 2 and a current
+Home Assistant: the entities, the switch both ways, the event; not yet with a real unlock.
 
 ## Hardware
 

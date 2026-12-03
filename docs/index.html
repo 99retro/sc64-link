@@ -337,8 +337,10 @@ dl{margin:0;padding:4px 0}
       <small>When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
     <li class="row"><b>Menu updates</b><span class="v">[SD card stays in]</span>
       <small>The Link keeps an image of the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
-    <li class="row"><b>Home Assistant</b><span class="v">[auto-discovery]</span>
-      <small>A native integration, <a href="https://github.com/hudsonbrendon/ha-sc64-link">hudsonbrendon/ha-sc64-link</a>: current game, activity, achievements, an event per unlock and an on/off switch.</small></li>
+    <li class="row"><b>MQTT</b><span class="v">[any broker]</span>
+      <small>The current game, activity, achievements and each unlock are published to a broker of yours, and the Link takes commands from it: Node-RED, openHAB, a script. Home Assistant finds it by itself through MQTT discovery, nothing to install. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
+    <li class="row"><b>Home Assistant</b><span class="v">[without a broker]</span>
+      <small>There is also a native integration, <a href="https://github.com/hudsonbrendon/ha-sc64-link">hudsonbrendon/ha-sc64-link</a>, which finds the Link on the network.</small></li>
     <li class="row"><b>Firmware updates</b><span class="v">[over Wi-Fi]</span>
       <small>The Link's own firmware updates over Wi-Fi.</small></li>
   </ul>

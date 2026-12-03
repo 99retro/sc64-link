@@ -37,3 +37,8 @@ String ra_menu_items(int first, int count);
 // For the web interface (JSON): the state, and the achievements of the last game tracked.
 String ra_json();
 String ra_achievements_json();
+
+// How many achievements unlocked since the Link started, and the last one as an event
+// (JSON), for whoever announces them elsewhere (mqtt.cpp).
+uint32_t ra_unlock_count();
+String ra_unlock_json();

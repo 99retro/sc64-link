@@ -36,11 +36,12 @@
 
 #include "cart.h"
 #include "json.h"
+#include "mqtt.h"
 #include "ra.h"
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.8.1";
+static const char *FW_VERSION = "0.9.0";
 const char *const LINK_VERSION = FW_VERSION;
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
@@ -1013,6 +1014,7 @@ static void api_status() {
          String(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024) + "}";
     // Why it last started: 1 power on, 3 software (update, restart), 4 crash, 5-7 watchdog, 9 brownout.
     s += ",\"reset\":" + String((int)esp_reset_reason());
+    s += ",\"mqtt\":" + mqtt_json();
     s += ",\"ra\":" + ra_json() + ",\"log\":" + json(log) + "}";
     send_json(s);
 }
@@ -1272,6 +1274,24 @@ static void api_menu() {
     ok ? send_json("{\"ok\":true}") : fs_fail(error);
 }
 
+// GET: the MQTT settings and whether the broker is connected. POST: enabled=0|1, host, port,
+// user, password (empty keeps the stored one), base, discovery=0|1.
+static void api_mqtt() {
+    if (web.method() == HTTP_POST) {
+        mqtt_configure(web.arg("enabled") == "1", web.arg("host"), web.arg("port").toInt(), web.arg("user"), web.arg("password"),
+                       web.arg("base"), web.arg("discovery") != "0");
+    }
+    send_json(mqtt_json());
+}
+
+// What goes out on MQTT: the part of the state worth acting on, without the log.
+static String mqtt_state() {
+    bool menu = !strcmp(console_title, "N64FlashcartMenu");
+    return String("{\"version\":") + json(FW_VERSION) + ",\"cart\":" + json((bool)cart_ready) + ",\"console\":" +
+           json(menu ? "menu" : console_title) + ",\"menu\":" + json(menu) + ",\"ip\":" + json(WiFi.localIP().toString()) +
+           ",\"rssi\":" + String((int)WiFi.RSSI()) + ",\"ra\":" + ra_json() + "}";
+}
+
 static void api_restart() {
     if (web.method() != HTTP_POST) return web.send(405, "text/plain", "POST");
     send_json("{\"ok\":true}");
@@ -1366,6 +1386,7 @@ void setup() {
     web.on("/api/wifi", api_wifi);
     web.on("/api/saves", api_saves);
     web.on("/api/restart", api_restart);
+    web.on("/api/mqtt", api_mqtt);
     web.on("/api/fs", api_fs);
     web.on("/api/fs/file", HTTP_GET, api_fs_download);
     web.on("/api/fs/file", HTTP_POST, api_fs_upload_done, api_fs_upload_data);
@@ -1397,6 +1418,7 @@ void setup() {
     xTaskCreate(bridge_task, "bridge", 8192, nullptr, 3, nullptr);
     xTaskCreate(listen_task, "listen", 8192, nullptr, 2, nullptr);
     ra_begin();
+    mqtt_begin(id);
 }
 
 void loop() {
@@ -1404,6 +1426,16 @@ void loop() {
     ArduinoOTA.handle();
     poll_serial();
     if ((int32_t)(millis() - next_rtc_sync) >= 0) sync_rtc();
+    static uint32_t next_mqtt;
+    if ((int32_t)(millis() - next_mqtt) >= 0) {
+        next_mqtt = millis() + 500;
+        mqtt_loop(mqtt_state());
+        if (mqtt_restart_requested()) {
+            logf("restart requested over MQTT");
+            delay(300);
+            ESP.restart();
+        }
+    }
     if (provisioning && WiFi.status() == WL_CONNECTED) {
         provisioning = false;
         WiFi.softAPdisconnect(true);
