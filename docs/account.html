@@ -86,8 +86,19 @@ function device(d,list){
   make("span",text("t219","firmware %s").replace("%s",String(d.version||"?")),row).className="v";
   var about=[];
   if(d.seen)about.push(text("t220","last seen %s").replace("%s",String(d.seen)));
-  if(d.game&&d.game!=="N64FlashcartMenu")about.push(text("t221","last game: %s").replace("%s",String(d.game)));
-  var under=make("small",about.join(" · ")+" ",row);
+  // The game by the name RetroAchievements knows it by, when the Link follows it there.
+  var game=d.ra_game||(d.game!=="N64FlashcartMenu"&&d.game)||"",words=text("t221","last game: %s").split("%s");
+  var under=make("small",about.join(" · ")+(about.length&&game?" · ":""),row);
+  if(game){
+    under.appendChild(document.createTextNode(words[0]));
+    if(d.ra_game&&d.ra_game_id>0){make("a",String(game),under).href="https://retroachievements.org/game/"+Number(d.ra_game_id)}
+    else under.appendChild(document.createTextNode(String(game)));
+    under.appendChild(document.createTextNode((words[1]||"")+(d.ra_game&&d.ra_total>0?" ("+Number(d.ra_unlocked)+"/"+Number(d.ra_total)+")":"")));
+  }
+  under.appendChild(document.createTextNode(" "));
+  if(/^[A-Za-z0-9_]{1,32}$/.test(d.ra_user)){
+    var who=make("small","RetroAchievements: ",under);make("a",d.ra_user,who).href="https://retroachievements.org/user/"+d.ra_user;
+  }
   // The address is the Link's on its home network: a link only when it reads as one.
   if(/^\d{1,3}(\.\d{1,3}){3}$/.test(d.address)){var a=make("a",text("t222","Open"),under);a.href="http://"+d.address+"/"}
 }
