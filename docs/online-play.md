@@ -145,7 +145,9 @@ players all connect out to it, so nobody opens a port on a router.
 **On the console's side**, on the TV: a game's options (R on the game's screen), **Play online
 (SC64 Link)**, then A to open a room. Or in the Link's web page: Games, pick the game, **Play
 online**. The Link reads the game from the SD card, opens a room and shows a six-character
-room code. The TV's screen also says whether the game is known to work online (a list on
+room code, with a QR code that opens the invitation page for that room
+(`join.html#CODE` on the project's page; the web interface gives the same link to send).
+The TV's screen also says whether the game is known to work online (a list on
 the project's page, `docs/online-games.json`, by the MD5 of the ROM).
 
 **On the other player's side**, with an emulator that does mupen64plus netplay (RMG):

@@ -1,4 +1,4 @@
-// The small pages (join.html, account.html, privacy.html): the theme and the language, kept
+// The small pages (join.html, privacy.html): the theme and the language, kept
 // as the main page keeps them (index.html), and lang/<code>.json laid over the English they
 // are written in.
 var LANGUAGES={en:"English",pt:"Português",es:"Español",fr:"Français",de:"Deutsch",it:"Italiano",ja:"日本語",zh:"简体中文"},LANGUAGE="en",TEXTS={};

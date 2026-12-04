@@ -1,4 +1,4 @@
-/* The small pages (join.html, account.html, privacy.html) wear the main page's look: this is
+/* The small pages (join.html, privacy.html) wear the main page's look: this is
    index.html's own style sheet, copied whole so they cannot drift apart by taste, and a few
    rules of their own at the end. Change index.html first, then copy it here. */
 :root{
@@ -186,16 +186,9 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
 .top a{text-decoration:none}
 .pad ul{font:400 1rem/1.55 var(--sans);margin:.7em 0 0;padding-left:1.2em;max-width:68ch}
 .pad li+li{margin-top:.45em}
-.pad .btn+.btn{margin-left:6px}
 .pad .btn+p{margin-top:.9em}
-.pad [hidden]+.btn{margin-left:0}
 .pad ul+p{margin-top:.7em}
 .label{display:block;font-size:12.5px;color:var(--mute)}
 .code{font:700 clamp(2rem,1.4rem + 3vw,2.9rem)/1.2 var(--mono);letter-spacing:.18em;max-width:none}
 .row .v a+a{margin-left:12px}
-/* An action inside a row's description: reads as a link. */
-.act{font:inherit;background:none;border:0;padding:0;margin-right:14px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--dir)}
-.act:hover{text-decoration-color:currentColor}
-.act:disabled{opacity:.6;cursor:default}
-.row small small{margin-top:4px}
 @media(min-width:700px){.top img{height:60px}}
