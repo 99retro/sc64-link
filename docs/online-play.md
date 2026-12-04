@@ -116,6 +116,23 @@ script (the script adds about a fifth of a second to the console's controller); 
 
 The experiment above, made into something to use. Experimental, tried with one game.
 
+| Who plays | Where | State |
+|---|---|---|
+| Console and emulator | the same network | works: the emulator finds the Link by itself |
+| Console and emulator | over the internet | works, with a room code and sc64-link-join; not yet tried between two homes |
+| Two consoles | the same network | written, through the HTTP API only, never run with two consoles: [Two consoles](#two-consoles) |
+| Two consoles | over the internet | not yet: a second console cannot enter a room by its code |
+
+What everyone needs:
+
+- **The same ROM file** on the console's SD card and on the other player's computer. The
+  Link compares its MD5 with the one the emulator sends and refuses another version of the
+  game. The project does not provide games.
+- **An emulator that speaks mupen64plus netplay, version 17**: RMG (Windows, Linux).
+  gopher64 and RMG-K use rollback netplay, Project64, RetroArch and Ares their own: none
+  of them can join.
+- **Link firmware 0.12.0 or newer.**
+
 The Link is now the netplay server itself (`firmware/src/server.cpp`): it speaks the
 mupen64plus server protocol (lobby, TCP and UDP) and lets the console set the pace. Players
 far away reach it through a relay (`relay/worker.js`, a Cloudflare Worker): the Link and the
@@ -178,6 +195,28 @@ where it is on its own network, both probe those, and the datagrams go straight 
 hears the other (the same network, or routers that let it happen), with TURN and then the
 room behind it. Only tried with both ends on one network, where it is the local network's
 delay; between two homes it depends on both routers and has not been tried.
+
+## Two consoles
+
+Written, never run: there is one console here. Each console has its own Link. No button in
+the web interface yet, and only on one network: the second Link reaches the first by its
+address, not by a room code.
+
+1. On the first console's Link, open the room as usual (Games, the game, Play online, or
+   `POST /api/online` with `do=arm` and `path=<ROM on its SD card>`).
+2. The second console's Link joins it. The same ROM has to be on its SD card, and it needs a
+   player name of its own:
+
+       curl -X POST http://<second Link>/api/netplay -d do=join -d server=<first Link's address> \
+            -d "room=SC64 Link" -d name=console2 -d "path=<ROM on its SD card>"
+
+3. The first Link starts the game for everyone in the room:
+
+       curl -X POST http://<first Link>/api/online -d do=start
+
+The first console sets the pace and the second waits for each read's buttons, as an
+emulator does. Whether two consoles keep in step that way is exactly what has not been
+seen: an emulator can run faster to catch up, a console cannot.
 
 Not tried yet: a real RMG window, two consoles in one room (only one console here), other
 games, three and four players, a player who leaves in the middle.

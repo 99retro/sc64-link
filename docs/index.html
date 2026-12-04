@@ -237,6 +237,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   <a href="#tv" data-i="t004">TV</a>
   <a href="#web" data-i="t005">Web</a>
   <a href="#more" data-i="t006">More</a>
+  <a href="#online" data-i="t143">Online</a>
   <a href="#build" data-i="t007">Build</a>
   <a href="#limits" data-i="t008">Limits</a>
 </nav>
@@ -371,6 +372,55 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
       <img data-i-alt="a11" src="img/case-white-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the same case in white, with the same logo colours.">
     </div>
   </div>
+</section>
+
+<section class="panel" id="online">
+  <h2 class="ol" data-i="t144">Play online</h2>
+  <p class="flag" data-i="t145">Experimental, and tried with one game: Mario Kart 64. The real console is always player 1; the others join from an emulator.</p>
+  <ul class="list">
+    <li class="row"><b data-i="t146">Console and emulator, same network</b><span class="v" data-i="t147">[works]</span>
+      <small data-i="t148">The emulator finds the Link by itself. No room code, nothing to install.</small></li>
+    <li class="row"><b data-i="t149">Console and emulator, over the internet</b><span class="v" data-i="t150">[works, not yet tried between two homes]</span>
+      <small data-i="t151">With a room code and a small program on the other player's computer. Nothing to open on a router.</small></li>
+    <li class="row"><b data-i="t152">Two consoles, same network</b><span class="v" data-i="t153">[never tried with two consoles]</span>
+      <small data-i="t154">Each console needs its own Link. There is no button for it yet: it is done through the Link's HTTP API, as <a href="https://github.com/hudsonbrendon/sc64-link/blob/main/docs/online-play.md#two-consoles">the documentation</a> describes.</small></li>
+    <li class="row"><b data-i="t155">Two consoles, over the internet</b><span class="v" data-i="t156">[not yet]</span>
+      <small data-i="t157">A second console cannot enter a room by its code yet.</small></li>
+  </ul>
+  <h3 class="ol" data-i="t158">What you need</h3>
+  <ul class="list">
+    <li class="row"><b data-i="t159">The game</b>
+      <small data-i="t160">The same ROM file on both sides: on the console's SD card and on the other player's computer. It is checked, and another version of the game is refused. The project does not provide games.</small></li>
+    <li class="row"><b data-i="t161">Emulator</b>
+      <small data-i="t162"><a href="https://github.com/Rosalie241/RMG">RMG</a>, on Windows or Linux. Emulators with another kind of netplay (gopher64, Project64, RetroArch, Ares) cannot join.</small></li>
+    <li class="row"><b data-i="t163">Link</b>
+      <small data-i="t164">Firmware 0.12.0 or newer.</small></li>
+    <li class="row"><b data-i="t165">Saves and paks</b>
+      <small data-i="t166">Everyone starts from the console's save; the one on the SD card is not changed. No Expansion Pak, Controller Pak or Rumble Pak for anyone during the game, and achievements are off.</small></li>
+  </ul>
+  <h3 class="ol" data-i="t167">Console and emulator, over the internet</h3>
+  <ol class="steps">
+    <li><b data-i="t168">Open a room.</b><small data-i="t169">On the console's side, in the Link's web interface: Games, the game, Play online. The first time, the Link reads the game from the SD card, which takes about half a minute. Then a six-character room code appears.</small></li>
+    <li><b data-i="t170">Pass the code on.</b><small data-i="t171">The other player gets <code>sc64-link-join</code> for their system from the <a href="https://github.com/hudsonbrendon/sc64-link/releases/latest">releases</a> and runs it with the code:</small>
+      <pre><code>sc64-link-join ABC123</code></pre></li>
+    <li><b data-i="t172">Create the room in the emulator.</b><small data-i="t173">In RMG's netplay window, pick the server <code>SC64 Link ABC123</code> (or type <code>ws://127.0.0.1:45000</code>), create a room with the same game and start it.</small></li>
+    <li><b data-i="t174">Play.</b><small data-i="t175">The console starts the game by itself and is player 1. To end, close the room in the Link's web interface.</small></li>
+  </ol>
+  <h3 class="ol" data-i="t176">Console and emulator, same network</h3>
+  <ol class="steps">
+    <li><b data-i="t177">Open a room.</b><small data-i="t178">The same way: Games, the game, Play online. The room code is not needed here.</small></li>
+    <li><b data-i="t179">Create the room in the emulator.</b><small data-i="t180">RMG's netplay window lists the server <code>SC64 Link</code> by itself. Pick it, create a room with the same game and start it.</small></li>
+  </ol>
+  <h3 class="ol" data-i="t181">How it feels</h3>
+  <ul class="list">
+    <li class="row"><b data-i="t182">The console's player</b><span class="v" data-i="t183">[no delay]</span>
+      <small data-i="t184">The console sets the pace and its own controller is applied at once.</small></li>
+    <li class="row"><b data-i="t185">The other player</b><span class="v" data-i="t186">[depends on the way]</span>
+      <small data-i="t187">Their buttons go to the console and come back as the picture. The Link takes the shortest way that works: straight between the two (the same network, or routers that allow it), else a relay server near them, else the room's own relay. On one network the delay is not felt; through the relay server it was about a quarter of a second, which is felt in a race.</small></li>
+    <li class="row"><b data-i="t188">The room's relay</b><span class="v" data-i="t189">[public, shared]</span>
+      <small data-i="t190">The project runs one, free and shared by everyone who plays. Anyone can <a href="https://github.com/hudsonbrendon/sc64-link/tree/main/relay">run their own</a>.</small></li>
+  </ul>
+  <p class="flag mid end" data-i="t191">How it works and what was measured: <a href="https://github.com/hudsonbrendon/sc64-link/blob/main/docs/online-play.md">docs/online-play.md</a>.</p>
 </section>
 
 <section class="panel" id="build">
