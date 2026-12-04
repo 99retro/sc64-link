@@ -124,7 +124,7 @@ static String discovery_payload() {
         part("box", "notify", "Box on TV", command("popup") + ",\"ic\":\"mdi:television\"");
     return String("{\"dev\":{\"ids\":[\"") + uid + "\"],\"name\":\"SC64 Link\",\"mf\":\"SC64 Link\",\"mdl\":\"ESP32-S3 dongle for SummerCart64\"," +
            "\"sw\":" + json(LINK_VERSION) + ",\"cu\":\"http://" + WiFi.localIP().toString() + "/\"}," +
-           "\"o\":{\"name\":\"sc64-link\",\"sw\":" + json(LINK_VERSION) + ",\"url\":\"https://github.com/hudsonbrendon/sc64-link\"}," +
+           "\"o\":{\"name\":\"sc64-link\",\"sw\":" + json(LINK_VERSION) + ",\"url\":\"https://github.com/99retro/sc64-link\"}," +
            "\"avty_t\":\"" + base + "/status\",\"cmps\":{" + parts + "}}";
 }
 

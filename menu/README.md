@@ -3,7 +3,7 @@
 The SC64 Link talks to the menu on the console over the cartridge's USB port. The stock
 [N64FlashcartMenu](https://github.com/Polprzewodnikowy/N64FlashcartMenu) does not listen
 there in release builds, so the Link uses a fork:
-[hudsonbrendon/N64FlashcartMenu, branch `feat/ra-link`](https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link).
+[99retro/N64FlashcartMenu, branch `feat/ra-link`](https://github.com/99retro/N64FlashcartMenu/tree/feat/ra-link).
 
 What the fork adds:
 

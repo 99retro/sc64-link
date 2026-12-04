@@ -2,7 +2,7 @@
 
 The Link installs this image on the cartridge when the console's menu is older, so the
 firmware and the menu it needs travel together. The image is built from the menu fork
-(https://github.com/hudsonbrendon/N64FlashcartMenu, branch feat/ra-link, GPL-3.0) and
+(https://github.com/99retro/N64FlashcartMenu, branch feat/ra-link, GPL-3.0) and
 published there as a release; it is fetched here instead of being kept in this repository.
 A menu/sc64menu.n64 already in place with the right revision next to it is used as it is,
 which is how a menu built locally gets in (echo N > menu/.revision).
@@ -18,7 +18,7 @@ DIR = os.path.join(env.subst("$PROJECT_DIR"), "menu")  # noqa: F821
 IMAGE, STAMP = os.path.join(DIR, "sc64menu.n64"), os.path.join(DIR, ".revision")
 
 if not (os.path.exists(IMAGE) and os.path.exists(STAMP) and open(STAMP).read().strip() == str(REVISION)):
-    url = f"https://github.com/hudsonbrendon/N64FlashcartMenu/releases/download/link-rev{REVISION}/sc64menu-rev{REVISION}.n64"
+    url = f"https://github.com/99retro/N64FlashcartMenu/releases/download/link-rev{REVISION}/sc64menu-rev{REVISION}.n64"
     print(f"fetching the menu image, revision {REVISION}")
     data = urllib.request.urlopen(url, timeout=120).read()
     os.makedirs(DIR, exist_ok=True)

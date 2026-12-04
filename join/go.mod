@@ -1,4 +1,4 @@
-module github.com/hudsonbrendon/sc64-link/join
+module github.com/99retro/sc64-link/join
 
 go 1.23
 

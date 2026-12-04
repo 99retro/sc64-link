@@ -10,7 +10,7 @@ N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (browser, MQTT, sc64deployer
 
 ![The web interface on a phone and the unlock box on the TV](docs/img/web-home.png)
 
-Project page: <https://hudsonbrendon.github.io/sc64-link/>
+Project page: <https://99retro.github.io/sc64-link/>
 
 ## What works
 
@@ -20,6 +20,10 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
 - **Save copies**: every 30 s the Link checks the running game's save on the cart and, once
   it has changed and settled, stores a copy on its own flash (current + previous version,
   7 MB available), named after the ROM header (`TITLE-CRC.eep|sra|fla`).
+- **Saves in Google Drive** (optional): connect a Google account in the Saves tab (a code
+  typed at google.com/device) and those copies also go to a folder "SC64 Link" in that
+  Drive, one file per game, earlier versions kept by Drive. The Link asks for the narrowest
+  permission (the files it makes itself); see [privacy](https://99retro.github.io/sc64-link/privacy.html).
 - **On the TV**: with [the menu the Link needs](menu/README.md), START gains an "SC64 Link"
   screen showing Link firmware, Wi-Fi network, address, signal and clock status
   ([screen](tela-link.png)). "A: Wi-Fi setup" lists the networks in range and takes the
@@ -230,7 +234,7 @@ a real achievement.
 ## Build and flash
 
 The easy way, from Chrome or Edge on a computer: the
-[installer on the project page](https://hudsonbrendon.github.io/sc64-link/#install) writes
+[installer on the project page](https://99retro.github.io/sc64-link/#install) writes
 the firmware through the board's `COM` connector, nothing to install.
 
 From source ([PlatformIO](https://platformio.org/)):
@@ -355,7 +359,7 @@ SummerCart64 project.
 
 [GPL-3.0](LICENSE). The firmware carries a build of the menu fork and the SummerCart64 logo,
 both GPL-3.0; the menu's source is
-[hudsonbrendon/N64FlashcartMenu, branch `feat/ra-link`](https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link).
+[99retro/N64FlashcartMenu, branch `feat/ra-link`](https://github.com/99retro/N64FlashcartMenu/tree/feat/ra-link).
 Libraries: rcheevos (MIT), Adafruit GFX (BSD), PNGdec (Apache-2.0), the Arduino core for
 ESP32 (LGPL-2.1).
 

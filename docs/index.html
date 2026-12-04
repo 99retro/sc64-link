@@ -13,7 +13,7 @@
 <meta property="og:title" content="SC64 Link">
 <meta property="og:description" content="An ESP32-S3 on the USB port of a SummerCart64: RetroAchievements on a real Nintendo 64, and the cartridge reachable from a phone.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://hudsonbrendon.github.io/sc64-link/img/web-home-desktop.png">
+<meta property="og:image" content="https://99retro.github.io/sc64-link/img/web-home-desktop.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
 // The language: ?lang=, else the one chosen here before, else the browser's, else English.
@@ -305,7 +305,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <div class="row kv"><dt data-i="t035">Verified</dt><dd data-i="t036">Mario Kart 64 on a real console, two unlocks</dd></div>
     <div class="row kv"><dt data-i="t037">Other games</dt><dd data-i="t038">Untested</dd></div>
   </dl>
-  <p class="flag mid end" data-i="t039">Have a SummerCart64? Try another game and <a href="https://github.com/hudsonbrendon/sc64-link/issues">report what happens</a>.</p>
+  <p class="flag mid end" data-i="t039">Have a SummerCart64? Try another game and <a href="https://github.com/99retro/sc64-link/issues">report what happens</a>.</p>
 </section>
 
 <section class="panel" id="web">
@@ -349,12 +349,14 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
       <small data-i="t055">Sets the cartridge's real-time clock from the network.</small></li>
     <li class="row"><b data-i="t056">Save copies</b><span class="v" data-i="t057">[current + previous]</span>
       <small data-i="t058">When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
+    <li class="row"><b data-i="t194">Saves in Google Drive</b><span class="v" data-i="t195">[optional]</span>
+      <small data-i="t196">Connect your Google account and the save copies also go to a folder in your own Drive, with its earlier versions kept. The Link only sees the files it puts there.</small></li>
     <li class="row"><b data-i="t059">Back to the menu</b><span class="v" data-i="t060">[no reset button needed]</span>
-      <small data-i="t061">A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. Tried with Mario Kart 64 and Vigilante 8. <a href="https://github.com/hudsonbrendon/sc64-link#leaving-a-game">How</a>.</small></li>
+      <small data-i="t061">A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. Tried with Mario Kart 64 and Vigilante 8. <a href="https://github.com/99retro/sc64-link#leaving-a-game">How</a>.</small></li>
     <li class="row"><b data-i="t062">Menu updates</b><span class="v" data-i="t063">[SD card stays in]</span>
       <small data-i="t064">The firmware carries the patched menu and installs it on the cartridge when the console's menu is older.</small></li>
     <li class="row"><b data-i="t065">MQTT</b><span class="v" data-i="t066">[any broker]</span>
-      <small data-i="t067">The current game, activity, achievements and each unlock are published to a broker of yours, plain or over TLS, and the Link takes commands from it: Node-RED, openHAB, a script. <a href="https://github.com/hudsonbrendon/sc64-link#mqtt">Topics</a>.</small></li>
+      <small data-i="t067">The current game, activity, achievements and each unlock are published to a broker of yours, plain or over TLS, and the Link takes commands from it: Node-RED, openHAB, a script. <a href="https://github.com/99retro/sc64-link#mqtt">Topics</a>.</small></li>
     <li class="row"><b data-i="t068">Home Assistant</b><span class="v" data-i="t069">[nothing to install]</span>
       <small data-i="t070">With MQTT on, Home Assistant finds the Link by itself: 26 entities, among them the game, its achievements, an event for each unlock and a button to go back to the menu.</small></li>
     <li class="row"><b data-i="t071">Password</b><span class="v" data-i="t072">[optional]</span>
@@ -366,7 +368,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   </ul>
   <h3 class="ol" data-i="t080">A case to print</h3>
   <div class="pad">
-    <p data-i="t081">A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files are in the <a href="https://github.com/hudsonbrendon/sc64-link/tree/main/case">case folder</a> of the repository; the fit was checked on a printed one.</p>
+    <p data-i="t081">A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files are in the <a href="https://github.com/99retro/sc64-link/tree/main/case">case folder</a> of the repository; the fit was checked on a printed one.</p>
     <div class="pair gap">
       <img data-i-alt="a10" src="img/case-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the closed case in black: a box with one rounded end, the S of the logo in green, the C in blue, 64 and LINK in red, and a small hole next to the logo.">
       <img data-i-alt="a11" src="img/case-white-880.webp" width="880" height="660" loading="lazy" decoding="async" alt="Render of the same case in white, with the same logo colours.">
@@ -401,7 +403,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   <h3 class="ol" data-i="t168">With someone far away</h3>
   <ol class="steps">
     <li><b data-i="t169">Open a room.</b><small data-i="t170">In the Link's web interface: Games, the game, Play online. A room code appears; the first time with a game it takes about half a minute.</small></li>
-    <li><b data-i="t171">Pass the code on.</b><small data-i="t172">Your friend downloads <code>sc64-link-join</code> from the <a href="https://github.com/hudsonbrendon/sc64-link/releases/latest">releases</a> and runs it with the code:</small>
+    <li><b data-i="t171">Pass the code on.</b><small data-i="t172">Your friend downloads <code>sc64-link-join</code> from the <a href="https://github.com/99retro/sc64-link/releases/latest">releases</a> and runs it with the code:</small>
       <pre><code>sc64-link-join ABC123</code></pre></li>
     <li><b data-i="t173">Join from the emulator.</b><small data-i="t174">In RMG's netplay window, your friend picks the server <code>SC64 Link ABC123</code>, creates a room with the same game and starts it.</small></li>
     <li><b data-i="t175">Play.</b><small data-i="t176">The console starts the game by itself. To end, close the room in the Link's web interface.</small></li>
@@ -411,7 +413,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <li><b data-i="t178">Open a room.</b><small data-i="t179">The same way: Games, the game, Play online. No code is needed.</small></li>
     <li><b data-i="t180">Join from the emulator.</b><small data-i="t181">RMG's netplay window shows the server <code>SC64 Link</code> by itself. Your friend picks it, creates a room with the same game and starts it.</small></li>
   </ol>
-  <p class="flag mid end" data-i="t182">Online play is new and experimental: so far it is known to work with Mario Kart 64. More in <a href="https://github.com/hudsonbrendon/sc64-link/blob/main/docs/online-play.md">the documentation</a>.</p>
+  <p class="flag mid end" data-i="t182">Online play is new and experimental: so far it is known to work with Mario Kart 64. More in <a href="https://github.com/99retro/sc64-link/blob/main/docs/online-play.md">the documentation</a>.</p>
 </section>
 
 <section class="panel" id="build">
@@ -419,7 +421,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   <dl>
     <div class="row kv"><dt data-i="t083">Board</dt><dd data-i="t084">ESP32-S3 dev board, N16R8, two USB-C sockets (tested on a YD-ESP32-23)</dd></div>
     <div class="row kv"><dt data-i="t085">Cartridge</dt><dd><a href="https://github.com/Polprzewodnikowy/SummerCart64" data-i="t086">SummerCart64</a></dd></div>
-    <div class="row kv"><dt data-i="t087">Menu</dt><dd data-i="t088"><a href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link">The patched menu</a>, branch feat/ra-link</dd></div>
+    <div class="row kv"><dt data-i="t087">Menu</dt><dd data-i="t088"><a href="https://github.com/99retro/N64FlashcartMenu/tree/feat/ra-link">The patched menu</a>, branch feat/ra-link</dd></div>
     <div class="row kv"><dt data-i="t089">Power</dt><dd data-i="t090">Any 5 V USB charger</dd></div>
   </dl>
   <h3 class="ol" data-i="t091">Five steps</h3>
@@ -438,7 +440,7 @@ pio run -t upload</code></pre></li>
     <li><b data-i="t099">Pick your Wi-Fi.</b><small data-i="t100">Join the <code>SC64-Link</code> access point and choose your network at <code>http://192.168.4.1/</code>.</small></li>
     <li><b data-i="t101">Open the interface.</b><small data-i="t102">It is at <code>http://sc64link.local/</code>.</small></li>
   </ol>
-  <p class="flag mid end" data-i="t103">The details are in the <a href="https://github.com/hudsonbrendon/sc64-link#readme">repository's README</a>.</p>
+  <p class="flag mid end" data-i="t103">The details are in the <a href="https://github.com/99retro/sc64-link#readme">repository's README</a>.</p>
 </section>
 
 <section class="panel" id="limits">
@@ -463,12 +465,13 @@ pio run -t upload</code></pre></li>
 <footer class="panel">
   <h2 class="ol" data-i="t121">Links and credits</h2>
   <ul class="list">
-    <li><a class="row" href="https://github.com/hudsonbrendon/sc64-link"><b data-i="t122">Repository</b><span class="v" data-i="t123">[hudsonbrendon/sc64-link]</span></a></li>
-    <li><a class="row" href="https://github.com/hudsonbrendon/N64FlashcartMenu/tree/feat/ra-link"><b data-i="t124">Patched menu</b><span class="v" data-i="t125">[hudsonbrendon/N64FlashcartMenu]</span></a></li>
+    <li><a class="row" href="https://github.com/99retro/sc64-link"><b data-i="t122">Repository</b><span class="v" data-i="t123">[99retro/sc64-link]</span></a></li>
+    <li><a class="row" href="https://github.com/99retro/N64FlashcartMenu/tree/feat/ra-link"><b data-i="t124">Patched menu</b><span class="v" data-i="t125">[99retro/N64FlashcartMenu]</span></a></li>
     <li><a class="row" href="https://github.com/Polprzewodnikowy/SummerCart64"><b data-i="t126">SummerCart64</b><span class="v" data-i="t127">[Polprzewodnikowy/SummerCart64]</span></a></li>
     <li><a class="row" href="https://github.com/Polprzewodnikowy/N64FlashcartMenu"><b data-i="t128">N64FlashcartMenu</b><span class="v" data-i="t129">[Polprzewodnikowy/N64FlashcartMenu]</span></a></li>
     <li><a class="row" href="https://retroachievements.org"><b data-i="t130">RetroAchievements</b><span class="v" data-i="t131">[retroachievements.org]</span></a></li>
     <li><a class="row" href="https://github.com/RetroAchievements/rcheevos"><b data-i="t132">rcheevos</b><span class="v" data-i="t133">[RetroAchievements/rcheevos]</span></a></li>
+    <li><a class="row" href="privacy.html"><b data-i="t192">Privacy</b><span class="v" data-i="t193">[what leaves your Link]</span></a></li>
   </ul>
   <div class="pad rule">
     <p data-i="t134">The SC64 Link logo is the SummerCart64 logo with LINK added. SummerCart64 and its logo are by Mateusz Faderewski (Polprzewodnikowy), licensed under GPL-3.0.</p>
@@ -478,7 +481,7 @@ pio run -t upload</code></pre></li>
 
 <nav class="bar" aria-label="Actions">
   <a class="btn ol" href="#build" data-i="t136"><i class="a" aria-hidden="true">A</i>Build one</a>
-  <a class="btn ol" href="https://github.com/hudsonbrendon/sc64-link" data-i="t137"><i class="c" aria-hidden="true">C</i>GitHub</a>
+  <a class="btn ol" href="https://github.com/99retro/sc64-link" data-i="t137"><i class="c" aria-hidden="true">C</i>GitHub</a>
   <a class="btn ol" href="#top" data-i="t138"><i class="b" aria-hidden="true">B</i>Top</a>
 </nav>
 

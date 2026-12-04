@@ -1,6 +1,6 @@
 {
   "name": "SC64 Link",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "new_install_prompt_erase": true,
   "builds": [
     {

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SC64 Link: privacy</title>
+<meta name="description" content="What the SC64 Link does with your data: your Google Drive, your RetroAchievements account and online play.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark light;--ink:#f6f6f1;--mute:#b9bfd0;--bg:#161a3a;--line:#f6f6f1;--link:#ffd84a}
+@media(prefers-color-scheme:light){:root{--ink:#14162a;--mute:#454a63;--bg:#f3f1ea;--line:#14162a;--link:#383880}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:70ch;margin:0 auto;padding:24px 16px 64px}
+h1,h2{font-family:"SF Mono","Fira Mono","Roboto Mono",Menlo,Consolas,monospace;line-height:1.25}
+h1{font-size:1.5rem;margin:8px 0 4px}
+h2{font-size:1.05rem;margin:32px 0 6px;padding-top:14px;border-top:3px solid var(--line)}
+p,li{color:var(--ink)}
+small,.mute{color:var(--mute)}
+a{color:var(--link)}
+ul{padding-left:1.2em}
+nav{font-size:.92rem;margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">SC64 Link</a> · <a href="#pt">Português</a></nav>
+<h1>Privacy</h1>
+<p class="mute">Last changed on 4 December 2026.</p>
+<p>SC64 Link is an open-source device you build and run at home. It has no account of its own and its makers run no server that keeps your data. This page says what leaves your Link, and where it goes.</p>
+
+<h2>Google Drive</h2>
+<p>Only if you choose to connect it, in the Saves tab of the Link's web interface.</p>
+<ul>
+<li><b>What it asks for.</b> One permission, the narrowest Google Drive has (<code>drive.file</code>): to create files and to see and change the files it created. The Link cannot see anything else in your Drive.</li>
+<li><b>What it does with it.</b> It creates a folder called "SC64 Link" in your Drive and keeps in it a copy of each game's save, replaced when the save changes. It reads the e-mail address of the account once, to show you which account is connected.</li>
+<li><b>Where your data is kept.</b> The save copies are in your own Google Drive. The key that lets the Link reach them and the account's e-mail address are kept on your Link, in your home. Nothing is kept by the project.</li>
+<li><b>How it travels.</b> The saves go from your Link straight to Google. The sign-in passes through a relay run by the project, which adds the application's own credentials and hands the request on to Google; it keeps nothing. Like any website, the company that hosts the relay (Cloudflare) sees the address the request comes from.</li>
+<li><b>Sharing.</b> Your Google data is not shared with anyone, not sold, not used for advertising and not used to train anything.</li>
+<li><b>Stopping.</b> "Disconnect" in the Saves tab makes the Link forget the account. You can also remove its access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, and delete the folder from your Drive whenever you like.</li>
+</ul>
+<p>SC64 Link's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>RetroAchievements</h2>
+<p>If you log in, your user name and a login token are kept on your Link, and the Link talks to retroachievements.org about the games you play and the achievements you unlock, as any RetroAchievements client does. Their own <a href="https://retroachievements.org/legal">terms and privacy policy</a> apply to that account.</p>
+
+<h2>Online play</h2>
+<p>When you open a room, your Link and the other players connect to the project's relay, and may be put in touch through a relay server run by Cloudflare. What passes is the game's controller input and saves; it is passed on and not kept. The other players' devices and those servers see the address you connect from.</p>
+
+<h2>Everything else</h2>
+<p>The Link's web interface, its settings, your Wi-Fi password and the save copies in its own memory stay on the Link. If you set up MQTT, the Link publishes to the broker you give it and to nobody else. This website has no analytics and no cookies; it is hosted by GitHub, which sees the requests any web host sees.</p>
+
+<h2>Questions</h2>
+<p>Open an issue at <a href="https://github.com/99retro/sc64-link/issues">github.com/99retro/sc64-link</a>.</p>
+
+<h2 id="pt">Privacidade (português)</h2>
+<p class="mute">Última alteração em 4 de dezembro de 2026.</p>
+<p>O SC64 Link é um aparelho de código aberto que você monta e usa em casa. Ele não tem conta própria, e quem faz o projeto não mantém nenhum servidor que guarde os seus dados. Esta página diz o que sai do seu Link e para onde vai.</p>
+<p><b>Google Drive.</b> Só se você escolher conectar, na aba Saves da interface web do Link.</p>
+<ul>
+<li><b>O que ele pede.</b> Uma permissão, a mais restrita do Google Drive (<code>drive.file</code>): criar arquivos e ver e alterar os arquivos que ele mesmo criou. O Link não enxerga mais nada do seu Drive.</li>
+<li><b>O que ele faz.</b> Cria uma pasta "SC64 Link" no seu Drive e guarda nela uma cópia do save de cada jogo, substituída quando o save muda. Lê o e-mail da conta uma vez, para mostrar qual conta está conectada.</li>
+<li><b>Onde ficam os dados.</b> As cópias ficam no seu próprio Google Drive. A chave de acesso e o e-mail da conta ficam no seu Link, na sua casa. O projeto não guarda nada.</li>
+<li><b>Por onde passa.</b> Os saves vão do seu Link direto para o Google. O login passa por um relay do projeto, que acrescenta as credenciais do aplicativo e repassa o pedido ao Google, sem guardar nada. Como em qualquer site, a empresa que hospeda o relay (Cloudflare) vê o endereço de onde o pedido vem.</li>
+<li><b>Compartilhamento.</b> Seus dados do Google não são compartilhados com ninguém, nem vendidos, nem usados para publicidade ou para treinar qualquer coisa.</li>
+<li><b>Para parar.</b> "Desconectar" na aba Saves faz o Link esquecer a conta. Você também pode remover o acesso em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> e apagar a pasta do seu Drive quando quiser.</li>
+</ul>
+<p>O uso que o SC64 Link faz das informações recebidas das APIs do Google segue a <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado.</p>
+<p><b>RetroAchievements.</b> Se você fizer login, o nome de usuário e um token ficam no seu Link, e o Link fala com o retroachievements.org sobre os jogos e as conquistas, como qualquer cliente do RetroAchievements. Os <a href="https://retroachievements.org/legal">termos e a política</a> deles valem para essa conta.</p>
+<p><b>Jogo online.</b> Ao abrir uma sala, o seu Link e os outros jogadores se conectam ao relay do projeto e podem ser ligados por um servidor de repasse da Cloudflare. O que passa são os comandos dos controles e os saves do jogo; é repassado e não é guardado. Os aparelhos dos outros jogadores e esses servidores veem o endereço de onde você conecta.</p>
+<p><b>Todo o resto.</b> A interface web, as configurações, a senha do Wi-Fi e as cópias de save ficam no Link. Com MQTT configurado, o Link publica só no broker que você informar. Este site não tem análise de acessos nem cookies; ele é hospedado pelo GitHub, que vê os pedidos que qualquer hospedagem vê.</p>
+<p><b>Dúvidas.</b> Abra uma issue em <a href="https://github.com/99retro/sc64-link/issues">github.com/99retro/sc64-link</a>.</p>
+</main>
+</body>
+</html>
