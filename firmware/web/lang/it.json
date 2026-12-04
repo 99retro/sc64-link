@@ -315,5 +315,6 @@
   "Google did not accept the sign-in": "Google non ha accettato l'accesso",
   "the code ran out: connect again": "il codice è scaduto: collega di nuovo",
   "Google no longer lets the Link in: connect again": "Google non lascia più entrare il Link: collega di nuovo"
- }
+ },
+ "net_invite": "Link d'invito da inviare"
 }

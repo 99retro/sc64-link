@@ -315,5 +315,6 @@
   "Google did not accept the sign-in": "Googleがログインを受け付けませんでした",
   "the code ran out: connect again": "コードの有効期限が切れました：もう一度接続してください",
   "Google no longer lets the Link in: connect again": "GoogleがLinkのアクセスを許可しなくなりました：もう一度接続してください"
- }
+ },
+ "net_invite": "送信用の招待リンク"
 }

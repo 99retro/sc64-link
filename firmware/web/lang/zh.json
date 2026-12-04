@@ -315,5 +315,6 @@
   "Google did not accept the sign-in": "Google未接受登录",
   "the code ran out: connect again": "代码已过期：请重新连接",
   "Google no longer lets the Link in: connect again": "Google不再允许Link访问：请重新连接"
- }
+ },
+ "net_invite": "可发送的邀请链接"
 }

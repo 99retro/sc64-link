@@ -13,7 +13,7 @@ import zlib
 
 Import("env")  # noqa: F821  (provided by PlatformIO)
 
-REVISION = 8
+REVISION = 9
 DIR = os.path.join(env.subst("$PROJECT_DIR"), "menu")  # noqa: F821
 IMAGE, STAMP = os.path.join(DIR, "sc64menu.n64"), os.path.join(DIR, ".revision")
 

@@ -28,6 +28,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_rom_crc.h>
+#include <qrcode.h>
 #include <uri/UriBraces.h>
 #include <esp_wifi.h>
 #include <mbedtls/platform.h>
@@ -49,7 +50,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.14.0";
+static const char *FW_VERSION = "0.15.0";
 const char *const LINK_VERSION = FW_VERSION;
 // Where rooms for players on other networks are opened (relay/worker.js, which anyone can
 // run for themselves: the address is a parameter of /api/online).
@@ -580,6 +581,33 @@ static String menu_online_status() {
     return room.substring(0, 1) + "|0" + room.substring(1) + known;
 }
 
+// A QR code for the menu to draw: "size|" and the modules row by row, each row padded to
+// whole bytes, in hex (a dark module is a 1, the first of a row the top bit). The encoder
+// hands the code to a function, so it passes through here.
+static String qr_drawn;
+static void qr_take(esp_qrcode_handle_t code) {
+    int size = esp_qrcode_get_size(code);
+    qr_drawn = String(size) + "|";
+    char pair[3];
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x += 8) {
+            uint8_t bits = 0;
+            for (int i = 0; i < 8; i++) bits |= (x + i < size && esp_qrcode_get_module(code, x + i, y)) << (7 - i);
+            snprintf(pair, sizeof pair, "%02X", bits);
+            qr_drawn += pair;
+        }
+    }
+}
+
+static String qr_for(const char *text) {
+    qr_drawn = "0|";
+    esp_qrcode_config_t config = ESP_QRCODE_CONFIG_DEFAULT();
+    config.display_func = qr_take;
+    config.max_qrcode_version = 8;                          // 49 modules a side: an address, not a letter
+    esp_qrcode_generate(&config, text);
+    return qr_drawn;
+}
+
 // Act on a text request from the menu; false when the text is not addressed to the Link.
 static bool handle_menu_text(char *text) {
     char *pass;
@@ -593,6 +621,14 @@ static bool handle_menu_text(char *text) {
     } else if (!strncmp(text, "link-wifi\t", 10) && (pass = strchr(text + 10, '\t'))) {
         *pass++ = 0;
         tell_menu(try_wifi(text + 10, pass) ? "link-wifi-result 1" : "link-wifi-result 0");
+    } else if (!strncmp(text, "link-qr\t", 8)) {            // a QR code of this text, for the menu to draw
+        tell_menu("link-qr " + qr_for(text + 8));
+    } else if (!strncmp(text, "link-drive", 10)) {          // the save copies in Google Drive, from the menu's screen
+        const char *request = text + 10;
+        if (!strcmp(request, "-connect")) drive_connect();
+        else if (!strcmp(request, "-disconnect")) drive_disconnect();
+        else if (strcmp(request, "?")) return false;
+        tell_menu("link-drive " + drive_menu());
     } else if (!strncmp(text, "link-online", 11)) {         // the room, from the menu's screen
         const char *request = text + 11;
         char *game;
@@ -1398,6 +1434,8 @@ static void api_menu() {
         prefs.putBool("auto", menu_auto);
         return send_json("{\"ok\":true}");
     }
+    // Installing writes the menu over what is in cart memory: under a running game that is the game.
+    if (what == "install" && (strcmp(console_title, "N64FlashcartMenu") || menu_revision < 0)) return fs_fail("the menu is not running");
     if (!cart_take(3000)) return fs_fail("");
     bool ok = false;
     if (what == "install") {
@@ -1716,6 +1754,7 @@ void setup() {
     // Play with the Link as the server (server.h): on the local network, and with relay=
     // from anywhere, by a room code. GET: the state.
     // POST do=arm&path=<ROM on the SD card> [&md5= &room= &ahead= &relay=1|<url>] | start | stop
+    web.on("/api/qr", guarded([] { web.send(200, "text/plain", qr_for(web.arg("text").c_str())); }));     // debug: what the menu is sent
     web.on("/api/online", guarded([] {
         String what = web.arg("do");
         if (what == "arm") {

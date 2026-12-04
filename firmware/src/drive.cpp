@@ -153,7 +153,7 @@ static bool token() {                                       // an access token t
         access_until = millis() + (max(value(answer, "expires_in").toInt(), 120L) - 60) * 1000;
         return true;
     }
-    logf("drive: no token (%d %s)", status, value(answer, "error").c_str());
+    logf("drive: no token (%d %s: %s)", status, value(answer, "error").c_str(), value(answer, "error_description").c_str());
     if (status == 400 || status == 401) forget("Google no longer lets the Link in: connect again");    // the owner took the access back
     return false;
 }
@@ -222,6 +222,39 @@ static bool find_folder() {
     return folder.length() > 0;
 }
 
+// One file of the folder brought to these contents: 200 when the Drive has them. `listing`
+// is the folder's files (id, name, md5Checksum); `went` says the bytes had to go up.
+static int put(const String &listing, const String &name, const char *type, const uint8_t *data, size_t size, bool &went) {
+    MD5Builder md5;
+    md5.begin();
+    md5.add(data, size);
+    md5.calculate();
+    String id, there, answer;
+    int at = listing.indexOf("\"name\": " + json(name));
+    if (at < 0) at = listing.indexOf("\"name\":" + json(name));
+    if (at >= 0) {
+        int open = listing.lastIndexOf('{', at), shut = listing.indexOf('}', at);
+        String one = listing.substring(open, shut < 0 ? listing.length() : shut + 1);
+        id = value(one, "id");
+        there = value(one, "md5Checksum");
+    }
+    went = !(id.length() && there == md5.toString());
+    if (!went) return 200;
+    if (id.length()) return call(HTTP_METHOD_PATCH, String(UPLOAD) + "/" + id + "?uploadType=media&fields=id", type, data, size, answer);
+    String head = String("--sc64link\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{\"name\":") + json(name) + ",\"parents\":[" + json(folder) +
+                  "]}\r\n--sc64link\r\nContent-Type: " + type + "\r\n\r\n";
+    const char *tail = "\r\n--sc64link--";
+    uint8_t *whole = (uint8_t *)ps_malloc(head.length() + size + strlen(tail));
+    if (!whole) return 0;
+    memcpy(whole, head.c_str(), head.length());
+    memcpy(whole + head.length(), data, size);
+    memcpy(whole + head.length() + size, tail, strlen(tail));
+    int status = call(HTTP_METHOD_POST, String(UPLOAD) + "?uploadType=multipart&fields=id", "multipart/related; boundary=sc64link", whole,
+                      head.length() + size + strlen(tail), answer);
+    free(whole);
+    return status;
+}
+
 // Every copy whose contents the Drive does not have goes up. False: try again later.
 static bool send_copies() {
     if (!token() || !find_folder()) return false;
@@ -238,48 +271,14 @@ static bool send_copies() {
         String name = f.name();
         size_t size = f.size();
         if (name.endsWith(".bak") || name.endsWith(".tmp") || !size || size > 256 * 1024) continue;
-        const char *head = "--sc64link\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n", *middle = "\r\n--sc64link\r\nContent-Type: application/octet-stream\r\n\r\n",
-                   *tail = "\r\n--sc64link--";
-        String about = "{\"name\":" + json(name) + ",\"parents\":[" + json(folder) + "]}";
-        size_t before = strlen(head) + about.length() + strlen(middle);
-        uint8_t *whole = (uint8_t *)ps_malloc(before + size + strlen(tail));
-        if (!whole || f.read(whole + before, size) != size) {
-            free(whole);
-            all = false;
-            continue;
-        }
-        MD5Builder md5;
-        md5.begin();
-        md5.add(whole + before, size);
-        md5.calculate();
-        // The file of this name in the listing: its id and what Drive says its contents are.
-        String id, there;
-        int at = listing.indexOf("\"name\": " + json(name));
-        if (at < 0) at = listing.indexOf("\"name\":" + json(name));
-        if (at >= 0) {
-            int open = listing.lastIndexOf('{', at), shut = listing.indexOf('}', at);
-            String one = listing.substring(open, shut < 0 ? listing.length() : shut + 1);
-            id = value(one, "id");
-            there = value(one, "md5Checksum");
-        }
-        String answer;
-        if (id.length() && there == md5.toString()) {
-            status = 200;                                   // already there
-        } else if (id.length()) {
-            status = call(HTTP_METHOD_PATCH, String(UPLOAD) + "/" + id + "?uploadType=media&fields=id", "application/octet-stream", whole + before, size, answer);
-        } else {
-            memcpy(whole, head, strlen(head));
-            memcpy(whole + strlen(head), about.c_str(), about.length());
-            memcpy(whole + strlen(head) + about.length(), middle, strlen(middle));
-            memcpy(whole + before + size, tail, strlen(tail));
-            status = call(HTTP_METHOD_POST, String(UPLOAD) + "?uploadType=multipart&fields=id", "multipart/related; boundary=sc64link", whole,
-                          before + size + strlen(tail), answer);
-        }
-        free(whole);
+        uint8_t *bytes = (uint8_t *)ps_malloc(size);
+        bool went = false;
+        status = bytes && f.read(bytes, size) == size ? put(listing, name, "application/octet-stream", bytes, size, went) : 0;
+        free(bytes);
         if (status != 200) {
             logf("drive: %s did not go up (%d)", name.c_str(), status);
             all = false;
-        } else if (!(id.length() && there == md5.toString())) {
+        } else if (went) {
             time_t now = time(nullptr);
             char stamp[24];
             strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", localtime(&now));
@@ -338,6 +337,13 @@ void drive_disconnect() {
 
 void drive_changed() {
     dirty = true;
+}
+
+String drive_menu() {
+    xSemaphoreTake(lock, portMAX_DELAY);
+    String text = String((int)state) + "|" + (state == CODE ? user_code : String()) + "|" + (state == CODE ? verify_url : String()) + "|" + account + "|" + last;
+    xSemaphoreGive(lock);
+    return text;
 }
 
 String drive_json() {

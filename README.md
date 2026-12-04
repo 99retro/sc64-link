@@ -22,18 +22,24 @@ Project page: <https://99retro.github.io/sc64-link/>
   it has changed and settled, stores a copy on its own flash (current + previous version,
   7 MB available), named after the ROM header (`TITLE-CRC.eep|sra|fla`).
 - **Saves in Google Drive** (optional): connect a Google account in the Saves tab (a code
-  typed at google.com/device) and those copies also go to a folder "SC64 Link" in that
-  Drive, one file per game, earlier versions kept by Drive. The Link asks for the narrowest
-  permission (the files it makes itself); see [privacy](https://99retro.github.io/sc64-link/privacy.html).
+  typed at google.com/device) or on the TV (Start on the Link's screen, then a QR code to
+  scan) and those copies also go to a folder "SC64 Link" in that Drive, one file per game,
+  earlier versions kept by Drive. The Link asks for the narrowest permission (the files it
+  makes itself); see [privacy](https://99retro.github.io/sc64-link/privacy.html).
+- **Your account is your RetroAchievements account**: the games, the history and the
+  achievements are on your profile there; the RetroAchievements screen on the TV shows a QR
+  code that opens it on a phone.
 - **On the TV**: with [the menu the Link needs](menu/README.md), START gains an "SC64 Link"
   screen showing Link firmware, Wi-Fi network, address, signal and clock status
   ([screen](tela-link.png)). "A: Wi-Fi setup" lists the networks in range and takes the
   password on an on-screen keyboard; a network is only saved once the Link has joined it.
+  A QR code on the screen opens the web interface on a phone.
   "R: RetroAchievements" shows the account, turns achievements on or off, logs in or out
   with the same keyboard and lists the last game's achievements.
 - **Online play** (experimental): the real console against players on emulators that speak
   mupen64plus netplay (RMG), or against another console with a Link. On the TV, a game's
-  options have "Play online": open a room and pass on its code, or enter the code of a room
+  options have "Play online": open a room and pass on its code (or let the other player
+  scan the QR code beside it, which opens an invitation page), or enter the code of a room
   on another console. The web interface opens rooms too. A player on an emulator runs
   `sc64-link-join` with the code. Tried with Mario Kart 64 only, and never between two
   real consoles: [docs/online-play.md](docs/online-play.md).
