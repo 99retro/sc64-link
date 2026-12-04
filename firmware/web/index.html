@@ -203,6 +203,8 @@ progress{width:100%;height:12px;accent-color:var(--green)}
         <h2 data-t="bg_title"></h2>
         <div class="pad"><p class="note" style="margin:0" data-t="bg_note"></p><div class="acts"><label class="btn"><i class="c">C</i><span data-t="bg_pick"></span><input type="file" id="bg_file" accept="image/*" hidden></label>
           <button class="btn plain" id="bg_clear" data-t="bg_clear"></button></div></div>
+        <h2 data-t="fwu_title"></h2>
+        <div id="fwu_box"></div>
         <h2>Wi-Fi</h2>
         <div class="list" id="w_now"></div>
         <div class="pad" style="padding-top:4px"><div class="acts" style="margin-top:0"><button class="btn" id="scan"><i class="a">A</i><span data-t="scan"></span></button></div>
@@ -485,7 +487,17 @@ function saves(){drive();api("saves").then(s=>{$("s_list").innerHTML=s.files.len
 
 // ---- setup: the menu's config.ini as switches
 let ini=null;
-async function setup(){const box=$("m_body");
+// The Link's own firmware, from the project's page: looked up and installed only when asked.
+let upTimer;
+function upgrade(what){clearTimeout(upTimer);api("update"+(what?"?do="+what:""),what?{x:1}:undefined).then(u=>{const box=$("fwu_box");if(!box)return;
+  const busy=u.state==="checking"||u.state==="downloading";
+  const line=u.state==="downloading"?fmt(T.fwu_progress,u.progress):u.state==="checking"?T.fwu_checking:u.state==="done"?T.fwu_restart:u.state==="failed"?T.fwu_failed:u.latest?(u.newer?fmt(T.fwu_newer,esc(u.latest)):T.fwu_none):"";
+  box.innerHTML=`<div class="list">${kv(T.fwu_now,esc(u.current))}${line?kv(T.fwu_latest,line):""}</div><div class="pad"><div class="acts" style="margin-top:0">`+
+    (busy||u.state==="done"?"":u.newer?btn("A","a",fmt(T.fwu_install,u.latest),"fwu_go"):btn("A","a",T.fwu_check,"fwu_ask"))+`</div></div>`;
+  if($("fwu_ask"))$("fwu_ask").onclick=()=>upgrade("check");
+  if($("fwu_go"))$("fwu_go").onclick=async()=>{if(await ask(fmt(T.fwu_confirm,u.latest),undefined,fmt(T.fwu_install,u.latest)))upgrade("install")};
+  if(what||busy||u.state==="done")upTimer=setTimeout(()=>{if($("setup")&&!$("setup").hidden)upgrade()},1500)}).catch(()=>{upTimer=setTimeout(()=>upgrade(),3000)})}
+async function setup(){upgrade();const box=$("m_body");
   try{const r=await fetch(file("/menu/config.ini"));if(!r.ok)throw Object.assign(new Error("x"),{status:r.status,reason:(await r.json().catch(()=>({}))).error||""});ini=await r.text()}
   catch(e){box.innerHTML=`<p class="note pad" style="margin:0">${esc(why(e))}</p>`;return}
   const get=k=>{const m=ini.match(new RegExp("^"+k+"=(.*)$","m"));return m?m[1].trim():null};

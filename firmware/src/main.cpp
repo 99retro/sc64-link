@@ -45,6 +45,7 @@
 #include "ra.h"
 #include "drive.h"
 #include "server.h"
+#include "selfupdate.h"
 #include "ui.h"
 #include <Preferences.h>
 
@@ -1631,6 +1632,13 @@ void setup() {
         else if (what == "sync") drive_changed();
         send_json(drive_json());
     }));
+    // The Link's own firmware from the project's page (selfupdate.h). GET: the state. POST do=check | install
+    web.on("/api/update", guarded([] {
+        String what = web.arg("do");
+        if (what == "check") update_check();
+        else if (what == "install" && !server_playing()) update_install();
+        send_json(update_json(FW_VERSION));
+    }));
     web.on("/api/restart", guarded(api_restart));
     web.on("/api/mqtt", guarded(api_mqtt));
     web.on("/api/system", guarded(api_system));
@@ -1788,6 +1796,7 @@ void loop() {
         }
     }
     led_tick();
+    if (update_done()) restart_soon = true;
     if (restart_soon) {
         delay(400);
         ESP.restart();
