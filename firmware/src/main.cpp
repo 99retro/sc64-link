@@ -48,7 +48,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.13.0";
+static const char *FW_VERSION = "0.14.0";
 const char *const LINK_VERSION = FW_VERSION;
 // Where rooms for players on other networks are opened (relay/worker.js, which anyone can
 // run for themselves: the address is a parameter of /api/online).
@@ -547,6 +547,19 @@ static bool try_wifi(const char *ssid, const char *pass) {
     return ok;
 }
 
+// Online play asked for on the TV (the menu's "Play online" on a game): the menu names the
+// ROM, the loop() reads it for its MD5 (through the menu, so not from here) and opens the room.
+static char online_path[280];
+static volatile bool online_asked, online_reading, online_failed, online_dropped;
+
+// "state|progress|code|player 1|...|player 4": 1 reading the game, 5 failed, else the room's.
+static String menu_online_status() {
+    if (online_asked || online_reading) return "1|" + String(online_reading ? netplay_md5_progress() : 0) + "|||||";
+    if (online_failed) return "5|0|||||";
+    String room = server_menu();
+    return room.substring(0, 1) + "|0" + room.substring(1);
+}
+
 // Act on a text request from the menu; false when the text is not addressed to the Link.
 static bool handle_menu_text(char *text) {
     char *pass;
@@ -560,6 +573,21 @@ static bool handle_menu_text(char *text) {
     } else if (!strncmp(text, "link-wifi\t", 10) && (pass = strchr(text + 10, '\t'))) {
         *pass++ = 0;
         tell_menu(try_wifi(text + 10, pass) ? "link-wifi-result 1" : "link-wifi-result 0");
+    } else if (!strncmp(text, "link-online", 11)) {         // the room, from the menu's screen
+        const char *request = text + 11;
+        if (*request == '\t') {
+            strlcpy(online_path, request + 1, sizeof online_path);
+            online_failed = online_dropped = false;
+            online_asked = true;
+            logf("netplay: a room asked for on the TV, %s", online_path);
+        } else if (!strcmp(request, "-stop")) {
+            online_dropped = true;                          // (a read in progress ends in nothing)
+            online_asked = online_failed = false;
+            server_stop();
+        } else if (strcmp(request, "?")) {
+            return false;
+        }
+        tell_menu("link-online " + menu_online_status());
     } else if (!strncmp(text, "link-ra", 7)) {
         // RetroAchievements from the menu's screen; every request is answered with the state.
         const char *request = text + 7;
@@ -595,7 +623,7 @@ static void listen_once() {
     }
     if (!fill()) return;
     while (rxp < rxn) {
-        uint8_t h[8], body[160] = {};
+        uint8_t h[8], body[320] = {};
         if (!get(h, 8, 500)) break;
         uint32_t len = be32(h + 4), keep = min(len, (uint32_t)sizeof body - 1);
         if (!get(body, keep, 500) || !get(nullptr, len - keep, 2000)) break;
@@ -1728,6 +1756,21 @@ void setup() {
 
 void loop() {
     web.handleClient();
+    if (online_asked) {                                     // (here: reading the ROM goes through the menu)
+        online_reading = true;
+        online_asked = false;
+        String path = online_path, md5;
+        bool ok = netplay_rom_md5(path, md5);
+        online_reading = false;
+        if (online_dropped || online_asked) {
+            // closed, or asked again, while reading
+        } else if (ok) {
+            server_arm(path, md5, "", 2, RELAY);
+        } else {
+            online_failed = true;
+            logf("netplay: could not read %s for its MD5", path.c_str());
+        }
+    }
     ArduinoOTA.handle();
     poll_serial();
     if ((int32_t)(millis() - next_rtc_sync) >= 0) sync_rtc();

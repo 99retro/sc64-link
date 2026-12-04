@@ -22,4 +22,5 @@ String netplay_json();
 bool netplay_playing();
 // The MD5 of a ROM on the SD card, as emulators name it. Read through the menu: about half a
 // minute for 12 MiB the first time, kept per file after that.
+int netplay_md5_progress();                     // percent, while netplay_rom_md5 is reading
 bool netplay_rom_md5(const String &path, String &hash);                         // a game is on: the cart must stay free for it

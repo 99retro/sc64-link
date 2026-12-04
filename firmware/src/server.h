@@ -15,3 +15,6 @@ bool server_playing();
 // {"state":"off|waiting|room|playing","host","room","game","players":[names],"me","reads","ahead",
 //  "stalls","stalled_ms","relay":"off|connecting|on","code","direct":players not through the relay's room,"straight":of them, with no TURN server between,"error"}
 String server_json();
+// The same for the menu's screen on the TV: "state|code|player 1|player 2|player 3|player 4",
+// state 0 no room, 2 the room is being opened on the relay, 3 room open, 4 playing.
+String server_menu();

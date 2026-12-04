@@ -374,6 +374,8 @@ static void play() {
 
 // The MD5 of a ROM on the SD card, as emulators name it: the room is for that exact ROM.
 // Read through the menu, so about half a minute for 12 MiB the first time; kept per file.
+int netplay_md5_progress() { return progress; }
+
 bool netplay_rom_md5(const String &file, String &hash) {
     uint32_t key = 2166136261u, got = 0, size = 0;
     for (char c : file) key = (key ^ (uint8_t)c) * 16777619u;

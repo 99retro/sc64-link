@@ -1244,6 +1244,15 @@ void server_stop() {
 
 bool server_playing() { return running; }
 
+String server_menu() {
+    xSemaphoreTake(guard, portMAX_DELAY);
+    int state = running ? 4 : !room_open ? 0 : relay_wanted && !relay_code.length() ? 2 : 3;
+    String text = String(state) + "|" + relay_code;
+    for (const String &p : players) text += "|" + p;
+    xSemaphoreGive(guard);
+    return text;
+}
+
 String server_json() {
     xSemaphoreTake(guard, portMAX_DELAY);
     String text = String("{\"state\":\"") + (running ? "playing" : room_open ? "room" : armed ? "waiting" : "off") + "\",\"host\":" + json(owner < 0) +
