@@ -2,7 +2,8 @@
 
 Asked while building the Link: "can I play Mario Kart 64 online, me on the real console,
 the others on emulators?" Not with what exists. Here is why, what does exist, and what the
-Link could grow into, so nobody has to rediscover it. None of it is in the Link today.
+Link could grow into, so nobody has to rediscover it. The third idea below was built in the
+end and works for one game so far: see [Playing online with the Link](#playing-online-with-the-link).
 
 ## How emulator netplay works
 
@@ -73,7 +74,91 @@ machines are deterministic copies of each other and can **stop and wait**.
    timers and counters; a console cannot be made to match an emulator there, and it cannot
    wait cheaply for a late packet. It might hold for a game whose logic depends on inputs
    alone. A long shot, per game, and the first thing the other players would see is the
-   desync warning.
+   desync warning. It was tried: see the next section.
+
+## Tried: the console as a peer in emulator netplay
+
+An experiment, on one console with one game (Mario Kart 64, USA), not a feature yet.
+
+The controller hook exists (`firmware/n64/pad.S`, `POST /api/pad`): the Link decides what
+the game reads from each of the four ports, either live or, in sync mode, read by read,
+with the game waiting until the Link has that read's buttons. The hook sits inside
+libultra's exception handler, at its one look at the pending interrupts. An earlier hook in
+front of the handler missed about one controller read in 700, which is enough to end any
+game kept in step over a network.
+
+With that, the console played as player 1 of a mupen64plus netplay game on a local server,
+a script on a computer doing the network side through the Link's bridge:
+
+- A mupen64plus core watching the same game stayed identical to the console, compared in
+  memory at every controller read, for 9657 reads (five and a half minutes, menus and a
+  Grand Prix race against the computer's karts). Scripted buttons, one player.
+- With a mupen64plus window as player 2 (keyboard) and the console's own controller as
+  player 1, both ran the same game for four minutes and ended on the same read. Nobody
+  compared memory in that run.
+
+What it needs that the public servers do not give:
+
+- A server where the console sets the pace. A console cannot run faster to catch up, and
+  runs slightly slower than an emulator's 60 Hz, so on a stock server it falls further and
+  further behind. The change is small (only the console's requests fix the buttons of a
+  read; the emulators get what exists and wait), but it is a changed server.
+- A way in: RMG only lists rooms made by RMG and refuses a room whose video and RSP plugins
+  are not its own, and the server refuses a joiner whose emulator version differs. So a
+  friend creates the room and the console joins it, on that changed server.
+
+Not known yet: other games; three and four players (emulators patch Mario Kart 64's
+timing there, the console would need the same patch); an emulator with the Expansion Pak
+against a console without; how it feels with the network client in the Link instead of a
+script (the script adds about a fifth of a second to the console's controller); a real RMG.
+
+## Playing online with the Link
+
+The experiment above, made into something to use. Experimental, tried with one game.
+
+The Link is now the netplay server itself (`firmware/src/server.cpp`): it speaks the
+mupen64plus server protocol (lobby, TCP and UDP) and lets the console set the pace. Players
+far away reach it through a relay (`relay/worker.js`, a Cloudflare Worker): the Link and the
+players all connect out to it, so nobody opens a port on a router.
+
+**On the console's side**, in the Link's web page: Games, pick the game, **Play online**.
+The Link reads the game from the SD card, opens a room and shows a six-character room code.
+
+**On the other player's side**, with an emulator that does mupen64plus netplay (RMG):
+
+    sc64-link-join ABC123
+
+(`join/`, a small Go program: `go build` in that folder.) It enters the room through the
+relay and is, on that computer, the netplay server the emulator talks to. In the emulator's
+netplay window, pick the server "SC64 Link ABC123" (or `ws://127.0.0.1:45000`), create a
+room with the same game and start it. On the console's own network no code is needed: the
+emulator finds the Link by itself.
+
+How it plays:
+
+- The console is always player 1. Its timing settings are the room's (no Expansion Pak for
+  anyone) and its save is the one everybody starts from. The save on the SD card is not
+  changed by playing online.
+- Achievements are off during an online game.
+
+What was measured, Mario Kart 64 (USA), the console against a mupen64plus core (the one RMG
+is built on) driven by a script, through the public relay on Cloudflare:
+
+- 150 seconds, 4120 controller reads, the console never held up; the emulator about five
+  reads behind and steady.
+- With the console as player 1 and its save serving the room: 4325 reads, the game's memory
+  compared 644 times between console and emulator, identical every time.
+- About 92 messages a second go through the relay for two players.
+
+Cloudflare's free plan counts 20 incoming WebSocket messages as one request and gives
+100,000 requests a day, which works out to about six hours of two-player play a day,
+shared by everyone using the same relay (an estimate from the published prices, not a
+measurement). `relay/` deploys on anyone's own account with `npx wrangler deploy`; the
+Link then takes its address in `POST /api/online` (`relay=wss://…`) and sc64-link-join in
+`-relay`.
+
+Not tried yet: a real RMG window, two consoles in one room (only one console here), other
+games, three and four players, a player who leaves in the middle.
 
 ## Expansion Pak and Controller Pak
 

@@ -266,6 +266,25 @@
   "no game with the agent is running": "nessun gioco con l'agente in esecuzione",
   "the menu on the console is too old to leave a game (needs revision 5)": "il menu della console è troppo vecchio per uscire da un gioco (serve la revisione 5)",
   "the cartridge is busy": "la cartuccia è occupata",
-  "could not write to the cartridge": "impossibile scrivere sulla cartuccia"
- }
+  "could not write to the cartridge": "impossibile scrivere sulla cartuccia",
+  "could not open a room on the relay": "impossibile aprire una stanza sul relay",
+  "the connection to the relay was lost": "la connessione al relay è caduta",
+  "the menu on the console did not start the game": "il menu della console non ha avviato il gioco",
+  "the game on the console did not take the hook": "questo gioco non ha accettato il controllo dal Link",
+  "player 1 never sent its settings and save": "il giocatore 1 non ha inviato impostazioni e salvataggio",
+  "could not read the game from the SD card": "impossibile leggere il gioco dalla scheda SD"
+ },
+ "net_play": "Gioca online",
+ "net_reading": "Lettura del gioco dalla scheda SD…",
+ "net_title": "Stanza online",
+ "net_code": "Codice della stanza",
+ "net_opening": "Apertura della stanza…",
+ "net_lan": "Nessun codice della stanza: può entrare solo chi è su questa rete.",
+ "net_how": "L'altra persona avvia sc64-link-join con questo codice e, nella finestra netplay del suo emulatore, crea una stanza con questo stesso gioco e la avvia. Su questa rete l'emulatore trova il Link da solo.",
+ "net_console": "questa console",
+ "net_waiting": "In attesa dei giocatori",
+ "net_now": "In gioco, lettura del controller %s",
+ "net_stop": "Chiudi la stanza",
+ "net_closed": "Stanza chiusa",
+ "net_note": "Gli obiettivi sono disattivati durante una partita online."
 }

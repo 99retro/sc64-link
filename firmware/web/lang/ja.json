@@ -266,6 +266,25 @@
   "no game with the agent is running": "エージェント入りのゲームが動いていません",
   "the menu on the console is too old to leave a game (needs revision 5)": "本体のメニューが古く、ゲームを終了できません (リビジョン5が必要)",
   "the cartridge is busy": "カートリッジは使用中です",
-  "could not write to the cartridge": "カートリッジに書き込めません"
- }
+  "could not write to the cartridge": "カートリッジに書き込めません",
+  "could not open a room on the relay": "リレーでルームを開けませんでした",
+  "the connection to the relay was lost": "リレーとの接続が切れました",
+  "the menu on the console did not start the game": "本体のメニューがゲームを起動しませんでした",
+  "the game on the console did not take the hook": "このゲームはLinkからの操作を受け付けませんでした",
+  "player 1 never sent its settings and save": "プレイヤー1が設定とセーブを送信しませんでした",
+  "could not read the game from the SD card": "SDカードからゲームを読み込めませんでした"
+ },
+ "net_play": "オンラインで遊ぶ",
+ "net_reading": "SDカードからゲームを読み込んでいます…",
+ "net_title": "オンラインルーム",
+ "net_code": "ルームコード",
+ "net_opening": "ルームを開いています…",
+ "net_lan": "ルームコードなし：このネットワーク内のプレイヤーだけが参加できます。",
+ "net_how": "相手はこのコードでsc64-link-joinを起動し、エミュレーターのネットプレイ画面で同じゲームのルームを作って開始します。このネットワーク内では、エミュレーターがLinkを自動で見つけます。",
+ "net_console": "この本体",
+ "net_waiting": "プレイヤーを待っています",
+ "net_now": "プレイ中、コントローラー読み取り %s",
+ "net_stop": "ルームを閉じる",
+ "net_closed": "ルームを閉じました",
+ "net_note": "オンラインプレイ中は実績がオフになります。"
 }

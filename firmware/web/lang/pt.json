@@ -266,6 +266,25 @@
   "no game with the agent is running": "não há jogo com o agente rodando",
   "the menu on the console is too old to leave a game (needs revision 5)": "o menu do console é antigo demais para sair de um jogo (precisa da revisão 5)",
   "the cartridge is busy": "o cartucho está ocupado",
-  "could not write to the cartridge": "não foi possível gravar no cartucho"
- }
+  "could not write to the cartridge": "não foi possível gravar no cartucho",
+  "could not open a room on the relay": "não foi possível abrir uma sala no relay",
+  "the connection to the relay was lost": "a conexão com o relay caiu",
+  "the menu on the console did not start the game": "o menu do console não abriu o jogo",
+  "the game on the console did not take the hook": "este jogo não aceitou o controle pelo Link",
+  "player 1 never sent its settings and save": "o jogador 1 não enviou as configurações e o save",
+  "could not read the game from the SD card": "não foi possível ler o jogo do cartão SD"
+ },
+ "net_play": "Jogar online",
+ "net_reading": "Lendo o jogo do cartão SD…",
+ "net_title": "Sala online",
+ "net_code": "Código da sala",
+ "net_opening": "Abrindo a sala…",
+ "net_lan": "Sem código de sala: só quem está nesta rede consegue entrar.",
+ "net_how": "A outra pessoa abre o sc64-link-join com este código e, na janela de netplay do emulador dela, cria uma sala com este mesmo jogo e inicia. Nesta rede o emulador acha o Link sozinho.",
+ "net_console": "este console",
+ "net_waiting": "Esperando jogadores",
+ "net_now": "Jogando, leitura de controle %s",
+ "net_stop": "Fechar a sala",
+ "net_closed": "Sala fechada",
+ "net_note": "As conquistas ficam desligadas durante um jogo online."
 }

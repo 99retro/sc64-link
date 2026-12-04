@@ -365,6 +365,7 @@ ESP32 (LGPL-2.1).
 - Leaving a game from the network needs the agent in that game; without it, getting back to
   the menu takes the console's reset button or power switch.
 - An Expansion Pak is RAM inside the console; neither the cartridge nor the Link can stand
-  in for one. Online play against emulator users is not something this does; see
-  [docs/online-play.md](docs/online-play.md) for why.
+  in for one.
+- Online play (the console against emulators, by a room code) is experimental and has been
+  tried with Mario Kart 64 only; see [docs/online-play.md](docs/online-play.md).
 - Network names containing `|` are not listed (it is the field separator).

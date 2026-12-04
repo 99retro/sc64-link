@@ -266,6 +266,25 @@
   "no game with the agent is running": "no hay ningún juego con el agente en marcha",
   "the menu on the console is too old to leave a game (needs revision 5)": "el menú de la consola es demasiado antiguo para salir de un juego (necesita la revisión 5)",
   "the cartridge is busy": "el cartucho está ocupado",
-  "could not write to the cartridge": "no se pudo escribir en el cartucho"
- }
+  "could not write to the cartridge": "no se pudo escribir en el cartucho",
+  "could not open a room on the relay": "no se pudo abrir una sala en el relay",
+  "the connection to the relay was lost": "se perdió la conexión con el relay",
+  "the menu on the console did not start the game": "el menú de la consola no inició el juego",
+  "the game on the console did not take the hook": "este juego no aceptó el control desde el Link",
+  "player 1 never sent its settings and save": "el jugador 1 no envió su configuración ni su partida guardada",
+  "could not read the game from the SD card": "no se pudo leer el juego de la tarjeta SD"
+ },
+ "net_play": "Jugar en línea",
+ "net_reading": "Leyendo el juego de la tarjeta SD…",
+ "net_title": "Sala en línea",
+ "net_code": "Código de la sala",
+ "net_opening": "Abriendo la sala…",
+ "net_lan": "Sin código de sala: solo puede entrar quien esté en esta red.",
+ "net_how": "La otra persona abre sc64-link-join con este código y, en la ventana de netplay de su emulador, crea una sala con este mismo juego y la inicia. En esta red el emulador encuentra el Link por sí solo.",
+ "net_console": "esta consola",
+ "net_waiting": "Esperando jugadores",
+ "net_now": "Jugando, lectura de mando %s",
+ "net_stop": "Cerrar la sala",
+ "net_closed": "Sala cerrada",
+ "net_note": "Los logros quedan desactivados durante una partida en línea."
 }

@@ -39,13 +39,19 @@
 #include "cart.h"
 #include "json.h"
 #include "mqtt.h"
+#include "netplay.h"
+#include "pad.h"
 #include "popup.h"
 #include "ra.h"
+#include "server.h"
 #include "ui.h"
 #include <Preferences.h>
 
 static const char *FW_VERSION = "0.11.0";
 const char *const LINK_VERSION = FW_VERSION;
+// Where rooms for players on other networks are opened (relay/worker.js, which anyone can
+// run for themselves: the address is a parameter of /api/online).
+static const char *const RELAY = "wss://sc64-link-relay.udemyfreecourses.workers.dev";
 static const uint16_t SC64_VID = 0x0403, SC64_PID = 0x6014;
 static const uint16_t BRIDGE_PORT = 9064;
 static const int USB_CHUNK = 4096;           // multiple of the bulk packet size
@@ -98,15 +104,6 @@ void logf(const char *fmt, ...) {
     logbuf += line;
     logbuf += '\n';
     xSemaphoreGive(log_lock);
-}
-
-static uint32_t be32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
-
-static void put32(uint8_t *p, uint32_t v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
 }
 
 // ---------------------------------------------------------------- USB transport
@@ -419,7 +416,9 @@ static void bridge_task(void *) {
             delay(10);
             continue;
         }
-        if (cart_ready && bridge_on) {
+        // (not during a game over the network: a bridge client has the cart to itself for as
+        // long as it stays connected, and the game waits for every read's buttons)
+        if (cart_ready && bridge_on && !netplay_playing() && !server_playing()) {
             c.setNoDelay(true);
             xSemaphoreTake(cart_lock, portMAX_DELAY);
             sessions = sessions + 1;
@@ -1081,6 +1080,7 @@ static void api_status() {
          ",\"rssi\":" + String(provisioning ? 0 : (int)WiFi.RSSI()) + ",\"host\":\"sc64link.local\"}";
     s += String(",\"clock\":") + json((bool)clock_synced) + ",\"time\":" + json(clock);
     s += ",\"bridge\":{\"port\":" + String(BRIDGE_PORT) + ",\"sessions\":" + String(sessions) + "}";
+    s += ",\"online\":" + server_json();
     s += ",\"menu\":" + (menu_seen ? String((millis() - menu_seen) / 1000) : String(-1));
     s += ",\"memory\":{\"free\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + ",\"lowest\":" +
          String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + ",\"psram\":" +
@@ -1355,6 +1355,33 @@ static void api_menu() {
     ok ? send_json("{\"ok\":true}") : fs_fail(error);
 }
 
+bool menu_up() { return !strcmp(console_title, "N64FlashcartMenu") && menu_revision >= 5; }
+
+bool menu_launch(const String &path) {
+    long long a = 0, b = 0;
+    String error;
+    if (!cart_take(3000)) return false;
+    bool ok = menu_fs("launch " + path, 8000, a, b, error);
+    if (ok) {
+        delay(1500);                            // the ROM's screen has to be up before A starts it
+        tell_menu("press a");
+    }
+    cart_give(true);
+    return ok;
+}
+
+bool menu_read(const String &path, uint32_t offset, uint8_t *dst, uint32_t want, uint32_t &got, uint32_t &size) {
+    long long g = 0, total = 0;
+    String error;
+    if (!cart_take(3000)) return false;
+    bool ok = menu_fs("fs-get " + String(offset) + " " + String(min(want, FILE_CHUNK)) + " " + path, 15000, g, total, error) &&
+              (!g || cart_read(STAGE, dst, g));
+    cart_give(true);
+    got = g;
+    size = total;
+    return ok;
+}
+
 // GET: the MQTT settings and whether the broker is connected. POST: any of enabled=0|1, host,
 // port, user, password (empty keeps the stored one), base, discovery=0|1, tls=0|1, ca (a CA
 // certificate in PEM for TLS, empty for the public ones); what is left out stays as it is.
@@ -1573,6 +1600,71 @@ void setup() {
     web.on("/api/fs/file", HTTP_GET, guarded(api_fs_download));
     web.on("/api/fs/file", HTTP_POST, guarded(api_fs_upload_done), api_fs_upload_data);
     web.on("/api/menu", HTTP_POST, guarded(api_menu));
+    // GET: the state. POST do=start&mask=1..15 | stop | keys&port=0..3&value=<8 hex digits> (see pad.h)
+    web.on("/api/pad", guarded([] {
+        String what = web.arg("do");
+        if (what == "start") pad_start(web.arg("mask").toInt());
+        else if (what == "stop") pad_stop();
+        else if (what == "keys") pad_keys(web.arg("port").toInt(), strtoul(web.arg("value").c_str(), nullptr, 16));
+        send_json(pad_json());
+    }));
+    // Debug: GET address=<hex>&length=<n> reads cart memory as hex, POST with data=<hex> writes
+    // it. Takes the cart for one access only, so it is safe beside a game where the bridge is not.
+    web.on("/api/cart", guarded([] {
+        uint32_t address = strtoul(web.arg("address").c_str(), nullptr, 16), length = min((long)web.arg("length").toInt(), 1024L);
+        static uint8_t bytes[1024];
+        String data = web.arg("data"), hex;
+        if (!cart_take(1000)) return web.send(503, "text/plain", "the cart is busy");
+        bool ok;
+        if (web.method() == HTTP_POST) {
+            length = min((uint32_t)data.length() / 2, (uint32_t)sizeof bytes);
+            for (uint32_t i = 0; i < length; i++) bytes[i] = strtoul(data.substring(i * 2, i * 2 + 2).c_str(), nullptr, 16);
+            ok = cart_write(address, bytes, length);
+        } else {
+            ok = cart_read(address, bytes, length);
+        }
+        cart_give(ok);
+        if (!ok) return web.send(503, "text/plain", "the cart did not answer");
+        char pair[3];
+        for (uint32_t i = 0; i < length && web.method() != HTTP_POST; i++) {
+            snprintf(pair, sizeof pair, "%02x", bytes[i]);
+            hex += pair;
+        }
+        send_json("{\"data\":\"" + hex + "\"}");
+    }));
+    // Play with the Link as the server (server.h): on the local network, and with relay=
+    // from anywhere, by a room code. GET: the state.
+    // POST do=arm&path=<ROM on the SD card> [&md5= &room= &ahead= &relay=1|<url>] | start | stop
+    web.on("/api/online", guarded([] {
+        String what = web.arg("do");
+        if (what == "arm") {
+            String md5 = web.arg("md5");
+            if (!md5.length() && !netplay_rom_md5(web.arg("path"), md5)) return fs_fail("could not read the game from the SD card");
+            String relay = web.arg("relay");                // 1: the project's relay; or one of your own (ws:// or wss://)
+            server_arm(web.arg("path"), md5, web.arg("room"), web.hasArg("ahead") ? web.arg("ahead").toInt() : 2,
+                       relay == "1" ? String(RELAY) : relay);
+        } else if (what == "start") {
+            server_start();
+        } else if (what == "stop") {
+            server_stop();
+        }
+        send_json(server_json());
+    }));
+    // GET: the state. POST do=host|join&server=&room=&md5=&path= [&name= &port= &ahead=] | start | stop (see netplay.h)
+    web.on("/api/netplay", guarded([] {
+        String what = web.arg("do");
+        if (what == "host" || what == "join") {
+            (what == "host" ? netplay_host : netplay_join)(
+                web.arg("server"), web.hasArg("port") ? web.arg("port").toInt() : 45000, web.arg("room"),
+                web.arg("name").length() ? web.arg("name") : String("console"), web.arg("md5"), web.arg("path"),
+                web.hasArg("ahead") ? web.arg("ahead").toInt() : 2);
+        } else if (what == "start") {
+            netplay_start();
+        } else if (what == "stop") {
+            netplay_stop();
+        }
+        send_json(netplay_json());
+    }));
     web.on("/api/menu/image", HTTP_POST, guarded([] { send_json("{\"ok\":true}"); }), api_store_data);
     web.on("/api/backdrop", HTTP_POST, guarded([] { send_json("{\"ok\":true}"); }), api_store_data);
     web.on("/api/backdrop", HTTP_DELETE, guarded([] {
@@ -1615,6 +1707,9 @@ void setup() {
     xTaskCreate(bridge_task, "bridge", 8192, nullptr, 3, nullptr);
     xTaskCreate(listen_task, "listen", 8192, nullptr, 2, nullptr);
     ra_begin();
+    pad_begin();
+    netplay_begin();
+    server_begin();
     mqtt_begin(id);
 }
 

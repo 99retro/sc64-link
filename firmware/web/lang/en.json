@@ -266,6 +266,25 @@
   "no game with the agent is running": "no game with the agent is running",
   "the menu on the console is too old to leave a game (needs revision 5)": "the menu on the console is too old to leave a game (needs revision 5)",
   "the cartridge is busy": "the cartridge is busy",
-  "could not write to the cartridge": "could not write to the cartridge"
- }
+  "could not write to the cartridge": "could not write to the cartridge",
+  "could not open a room on the relay": "could not open a room on the relay",
+  "the connection to the relay was lost": "the connection to the relay was lost",
+  "the menu on the console did not start the game": "the menu on the console did not start the game",
+  "the game on the console did not take the hook": "the game on the console did not take the hook",
+  "player 1 never sent its settings and save": "player 1 never sent its settings and save",
+  "could not read the game from the SD card": "could not read the game from the SD card"
+ },
+ "net_play": "Play online",
+ "net_reading": "Reading the game from the SD card…",
+ "net_title": "Online room",
+ "net_code": "Room code",
+ "net_opening": "Opening the room…",
+ "net_lan": "No room code: only players on this network can join.",
+ "net_how": "The other player runs sc64-link-join with this code and, in their emulator's netplay window, creates a room with this same game and starts it. On this network the emulator finds the Link by itself.",
+ "net_console": "this console",
+ "net_waiting": "Waiting for players",
+ "net_now": "Playing, controller read %s",
+ "net_stop": "Close the room",
+ "net_closed": "Room closed",
+ "net_note": "Achievements are off during an online game."
 }

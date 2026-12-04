@@ -266,6 +266,25 @@
   "no game with the agent is running": "没有运行带代理程序的游戏",
   "the menu on the console is too old to leave a game (needs revision 5)": "主机上的菜单太旧，无法退出游戏（需要版本5）",
   "the cartridge is busy": "卡带正忙",
-  "could not write to the cartridge": "无法写入卡带"
- }
+  "could not write to the cartridge": "无法写入卡带",
+  "could not open a room on the relay": "无法在中继上开启房间",
+  "the connection to the relay was lost": "与中继的连接已断开",
+  "the menu on the console did not start the game": "主机上的菜单没有启动游戏",
+  "the game on the console did not take the hook": "这个游戏没有接受Link的控制",
+  "player 1 never sent its settings and save": "玩家1没有发送设置和存档",
+  "could not read the game from the SD card": "无法从SD卡读取游戏"
+ },
+ "net_play": "联机游玩",
+ "net_reading": "正在从SD卡读取游戏…",
+ "net_title": "联机房间",
+ "net_code": "房间代码",
+ "net_opening": "正在开启房间…",
+ "net_lan": "没有房间代码：只有本网络内的玩家可以加入。",
+ "net_how": "对方用这个代码运行sc64-link-join，然后在模拟器的联机窗口中用同一个游戏创建房间并开始。在本网络内，模拟器会自动找到Link。",
+ "net_console": "本主机",
+ "net_waiting": "等待玩家",
+ "net_now": "游戏中，手柄读取 %s",
+ "net_stop": "关闭房间",
+ "net_closed": "房间已关闭",
+ "net_note": "联机游戏期间成就功能关闭。"
 }

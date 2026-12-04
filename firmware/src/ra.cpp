@@ -36,9 +36,11 @@
 #include "json.h"
 #include "leave_stub.h"
 #include "popup.h"
+#include "netplay.h"
 #include "ra.h"
 #include "rc_client.h"
 #include "rc_consoles.h"
+#include "server.h"
 
 static const uint32_t MIRROR_BASE = 0x03800000;
 static const uint32_t CB_LIST_GEN = 0x10, CB_LIST = 0x400, CB_SNAPSHOT = 0x10000;
@@ -97,15 +99,6 @@ static String game_title, last_unlock;
 static uint32_t game_key[3];                        // ROM header CRC1, CRC2, ROM size
 static bool game_loaded;
 static uint32_t frames, aborted_frames;
-
-static uint32_t be32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
-
-static void put32(uint8_t *p, uint32_t v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
-}
 
 static void set_status(const String &text) {
     xSemaphoreTake(state_lock, portMAX_DELAY);
@@ -664,7 +657,10 @@ static void ra_task(void *) {
             describe();
         }
         if (!cart_ready) continue;
-        if (!enabled || !logged_in()) {             // nobody is tracking: keep the agent idle
+        // Nobody is tracking, or the game is played over the network (the cartridge is the
+        // players' then, and an achievement earned with someone else's buttons is not one):
+        // keep the agent idle.
+        if (!enabled || !logged_in() || server_playing() || netplay_playing()) {
             if (game_loaded) unload_game();
             if ((int32_t)(millis() - next_probe) >= 0) {
                 next_probe = millis() + PROBE_MS;

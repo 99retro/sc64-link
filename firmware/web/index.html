@@ -318,7 +318,9 @@ function render(){const s=S,r=s.ra,w=s.wifi,c=s.console;
   else if(c.menu){$("h_title").textContent=T.in_menu;$("h_sub").textContent=c.revision<0?T.menu_silent:T.in_menu_sub}
   else{$("h_title").textContent=r.tracking?r.game:(c.title||T.playing);$("h_sub").textContent=r.tracking?(r.presence||T.playing):T.playing}
   const live=r.tracking&&!c.menu;$("h_meter").hidden=!live;$("h_meter").firstChild.style.width=pct+"%";$("h_count").textContent=live?count:"";
-  $("h_rows").innerHTML=[kv(T.cart,s.cart.ready?"SummerCart64, "+T.fw+" "+esc(s.cart.firmware):"—"),
+  const o=s.online;
+  $("h_rows").innerHTML=[o&&o.state!=="off"?kv(T.net_title,(o.code?`<b>${esc(o.code)}</b> `:"")+(o.state==="playing"?T.playing:T.net_waiting)):"",
+    kv(T.cart,s.cart.ready?"SummerCart64, "+T.fw+" "+esc(s.cart.firmware):"—"),
     kv(T.wifi,w.setup?"SC64-Link":esc(w.ssid)+" "+w.rssi+" dBm"),kv(T.address,esc(w.ip)+" / "+esc(w.host)),
     kv(T.clock,(s.time||"—")+", "+(s.clock?T.synced:T.notsynced)),kv(T.bridge,esc(w.ip)+":"+s.bridge.port+", "+s.bridge.sessions+" "+T.sessions),
     c.menu?kv(T.menu_rev,c.revision>0?T.rev+" "+c.revision:c.revision===0?T.not_link:T.no_answer):"",
@@ -385,7 +387,7 @@ async function sheetFor(e){const path=join(cwd,e.n),x=ext(e.n),d=$("sheet");cur=
   let body=`<div class="pad"><div class="hero">${N64.includes(x)?`<div class="cover" id="sh_cover">${T.no_cover}</div>`:PIC.includes(x)?`<div class="cover" style="background-image:url('${file(path)}')"></div>`:""}
     <div style="min-width:0"><p class="title" id="sh_title">${esc(e.n)}</p><div class="sub">${bytes(e.s)}<span id="sh_code"></span></div></div></div><div class="acts">`;
   if(ROM.includes(x)&&x!=="ndd")body+=btn("A","a",T.play,"sh_play");
-  if(N64.includes(x))body+=btn("C","c",T.cover,"sh_cov")+btn("Z","z",T.cheats,"sh_cht")+btn("Z","z",T.save,"sh_sav");
+  if(N64.includes(x))body+=btn("C","c",T.net_play,"sh_net")+btn("C","c",T.cover,"sh_cov")+btn("Z","z",T.cheats,"sh_cht")+btn("Z","z",T.save,"sh_sav");
   if(TXT.includes(x))body+=btn("A","a",T.edit,"sh_edit");
   if(PIC.includes(x))body+=btn("C","c",T.set_bg,"sh_bg");
   body+=`<a class="btn" href="${file(path)}" download="${esc(e.n)}"><i class="z">↓</i><span>${T.download}</span></a>`+btn("Z","z",T.rename,"sh_ren")+btn("S","s",T.del,"sh_del")+btn("B","b",T.close,"sh_close");
@@ -399,6 +401,7 @@ async function sheetFor(e){const path=join(cwd,e.n),x=ext(e.n),d=$("sheet");cur=
   on("sh_bg",async()=>{const img=await createImageBitmap(await(await fetch(file(path))).blob());background(img)});
   if(!N64.includes(x))return;
   const base=path.slice(0,path.lastIndexOf("."));
+  on("sh_net",()=>netRoom(path));
   on("sh_cht",()=>editor(base+".datel.txt",T.cheats_note));
   on("sh_sav",()=>saveSheet(base+".sav"));
   const info=await romInfo(path).catch(()=>null);if(!info||cur.path!==path)return;
@@ -410,6 +413,22 @@ async function sheetFor(e){const path=join(cwd,e.n),x=ext(e.n),d=$("sheet");cur=
       c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);
       const png=await new Promise(r=>c.toBlob(r,"image/png"));await api("fs?op=mkdir&path="+q(dir),{x:1});await send(dir+"/boxart_front.png",png,"boxart_front.png");
       cov.style.backgroundImage=`url(${URL.createObjectURL(png)})`;cov.textContent="";toast(T.saved)}catch(err){toast(why(err),6000)}};$("cover_file").click()})}
+// A room for this game: the Link is the netplay server. With the relay it gets a code, for
+// players anywhere (sc64-link-join); emulators on this network find the Link by themselves.
+let netTimer;
+function netDraw(o){const more=$("sh_more");if(!more)return;
+  const names=o.players.map((n,i)=>n?kv(String(i+1),esc(n==="console"?T.net_console:n)):"").join("");
+  more.innerHTML=`<h2>${T.net_title}</h2><div class="pad">`+
+    (o.code?`<div class="sub">${T.net_code}</div><p class="title" style="font-size:34px;letter-spacing:.18em;user-select:all">${esc(o.code)}</p>`
+           :`<p class="note" style="margin-top:0">${o.relay==="connecting"?T.net_opening:T.net_lan}</p>`)+
+    `<p class="note">${T.net_how}</p>${o.error?`<p class="note"><b>${esc(said(o.error))}</b></p>`:""}</div>`+
+    `<div class="list">${kv(T.status,o.state==="playing"?fmt(T.net_now,o.reads):T.net_waiting)}${names}</div>`+
+    `<div class="pad"><div class="acts">${btn("S","s",T.net_stop,"net_stop")}</div><p class="note">${T.net_note}</p></div>`;
+  $("net_stop").onclick=async()=>{clearInterval(netTimer);try{await api("online?do=stop",{x:1})}catch(e){}more.innerHTML="";toast(T.net_closed)}}
+async function netRoom(path){toast(T.net_reading,0);
+  try{netDraw(await api("online?do=arm&relay=1&path="+q(path),{x:1}));$("toast").hidden=true}catch(e){return toast(why(e),6000)}
+  clearInterval(netTimer);netTimer=setInterval(async()=>{if(!$("sheet").open)return clearInterval(netTimer);
+    try{const o=await api("online");if(o.state==="off"){clearInterval(netTimer);$("sh_more").innerHTML=""}else netDraw(o)}catch(e){}},1500)}
 async function editor(path,note){const more=$("sh_more");let text="";try{const r=await fetch(file(path));if(r.ok)text=await r.text()}catch(e){}
   more.innerHTML=`<label class="f">${esc(path.split("/").pop())}</label><textarea id="ed" spellcheck="false"></textarea>${note?`<p class="note">${esc(note)}</p>`:""}<div class="acts">${btn("A","a",T.apply,"ed_save")}</div>`;
   $("ed").value=text;$("ed_save").onclick=async()=>{try{await send(path,new Blob([$("ed").value],{type:"text/plain"}),path.split("/").pop());toast(T.saved)}catch(e){toast(why(e),6000)}}}

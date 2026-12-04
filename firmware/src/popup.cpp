@@ -63,13 +63,6 @@ bool popup_is_default_headline(const char *text) {
     return false;
 }
 
-static void put32(uint8_t *p, uint32_t v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
-}
-
 // ---------------------------------------------------------------- badge
 
 struct Download {

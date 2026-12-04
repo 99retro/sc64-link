@@ -266,6 +266,25 @@
   "no game with the agent is running": "es läuft kein Spiel mit dem Agenten",
   "the menu on the console is too old to leave a game (needs revision 5)": "das Menü der Konsole ist zu alt, um ein Spiel zu verlassen (Revision 5 nötig)",
   "the cartridge is busy": "das Modul ist beschäftigt",
-  "could not write to the cartridge": "Schreiben auf das Modul fehlgeschlagen"
- }
+  "could not write to the cartridge": "Schreiben auf das Modul fehlgeschlagen",
+  "could not open a room on the relay": "auf dem Relay konnte kein Raum geöffnet werden",
+  "the connection to the relay was lost": "die Verbindung zum Relay ist abgebrochen",
+  "the menu on the console did not start the game": "das Menü der Konsole hat das Spiel nicht gestartet",
+  "the game on the console did not take the hook": "dieses Spiel hat die Steuerung durch den Link nicht angenommen",
+  "player 1 never sent its settings and save": "Spieler 1 hat Einstellungen und Spielstand nicht gesendet",
+  "could not read the game from the SD card": "das Spiel konnte nicht von der SD-Karte gelesen werden"
+ },
+ "net_play": "Online spielen",
+ "net_reading": "Das Spiel wird von der SD-Karte gelesen…",
+ "net_title": "Online-Raum",
+ "net_code": "Raumcode",
+ "net_opening": "Der Raum wird geöffnet…",
+ "net_lan": "Kein Raumcode: Nur wer in diesem Netzwerk ist, kann beitreten.",
+ "net_how": "Die andere Person startet sc64-link-join mit diesem Code, erstellt im Netplay-Fenster ihres Emulators einen Raum mit demselben Spiel und startet ihn. In diesem Netzwerk findet der Emulator den Link von selbst.",
+ "net_console": "diese Konsole",
+ "net_waiting": "Warten auf Spieler",
+ "net_now": "Es wird gespielt, Controller-Abfrage %s",
+ "net_stop": "Raum schließen",
+ "net_closed": "Raum geschlossen",
+ "net_note": "Während eines Online-Spiels sind die Erfolge ausgeschaltet."
 }

@@ -266,6 +266,25 @@
   "no game with the agent is running": "aucun jeu avec l'agent en cours",
   "the menu on the console is too old to leave a game (needs revision 5)": "le menu de la console est trop ancien pour quitter un jeu (révision 5 requise)",
   "the cartridge is busy": "la cartouche est occupée",
-  "could not write to the cartridge": "écriture sur la cartouche impossible"
- }
+  "could not write to the cartridge": "écriture sur la cartouche impossible",
+  "could not open a room on the relay": "impossible d'ouvrir un salon sur le relais",
+  "the connection to the relay was lost": "la connexion au relais a été perdue",
+  "the menu on the console did not start the game": "le menu de la console n'a pas lancé le jeu",
+  "the game on the console did not take the hook": "ce jeu n'a pas accepté le contrôle par le Link",
+  "player 1 never sent its settings and save": "le joueur 1 n'a pas envoyé ses réglages ni sa sauvegarde",
+  "could not read the game from the SD card": "impossible de lire le jeu sur la carte SD"
+ },
+ "net_play": "Jouer en ligne",
+ "net_reading": "Lecture du jeu sur la carte SD…",
+ "net_title": "Salon en ligne",
+ "net_code": "Code du salon",
+ "net_opening": "Ouverture du salon…",
+ "net_lan": "Pas de code de salon : seuls les joueurs de ce réseau peuvent entrer.",
+ "net_how": "L'autre personne lance sc64-link-join avec ce code puis, dans la fenêtre netplay de son émulateur, crée un salon avec ce même jeu et le démarre. Sur ce réseau, l'émulateur trouve le Link tout seul.",
+ "net_console": "cette console",
+ "net_waiting": "En attente de joueurs",
+ "net_now": "En jeu, lecture de manette %s",
+ "net_stop": "Fermer le salon",
+ "net_closed": "Salon fermé",
+ "net_note": "Les succès sont désactivés pendant une partie en ligne."
 }
