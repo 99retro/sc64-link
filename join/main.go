@@ -11,6 +11,10 @@
 //
 // What the emulator sends to the three sockets of a netplay server travels to the Link as
 // messages (firmware/src/server.cpp has the list), and the answers come back the same way.
+//
+// The relay's room can be far from both ends. When the relay gives a pass to a TURN server,
+// this side and the Link each take an allocation there and the game's datagrams go that way,
+// over UDP; the room stays for everything else, and for the datagrams when that way is quiet.
 package main
 
 import (
@@ -27,6 +31,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/pion/turn/v4"
 )
 
 // The project's relay; -relay names another (relay/worker.js runs on anyone's Cloudflare account).
@@ -125,14 +130,20 @@ func run(code string) error {
 			}
 		}()
 	}
-	go func() { // the one writer, and the keep-alive the relay answers by itself
+	relay.WriteMessage(websocket.TextMessage, []byte("turn")) // a pass to a TURN server, if this relay gives them
+	go func() {                                               // the one writer, and the keep-alive the relay answers by itself
 		quiet := time.NewTicker(25 * time.Second)
 		for {
 			sent++
 			select {
 			case message := <-out:
 				// Datagrams that are waiting behind this one go with it: fewer, larger messages.
-				for more := true; more && message[0] == 'u' && len(message) < 4000; {
+				way, to := directWay()
+				most := 4000
+				if way != nil {
+					most = 1100 // one UDP packet
+				}
+				for more := true; more && message[0] == 'u' && len(message) < most; {
 					select {
 					case next := <-out:
 						if next[0] == 'u' {
@@ -144,6 +155,10 @@ func run(code string) error {
 					default:
 						more = false
 					}
+				}
+				if way != nil && message[0] == 'u' {
+					way.WriteTo(message[1:], to)
+					continue
 				}
 				relay.WriteMessage(websocket.BinaryMessage, message)
 			case <-quiet.C:
@@ -161,6 +176,12 @@ func run(code string) error {
 			return fmt.Errorf("the connection to the relay was lost: %v", err)
 		}
 		received++
+		if kind == websocket.TextMessage {
+			var words struct{ Relay, Server, Username, Credential string }
+			if json.Unmarshal(message, &words) == nil && words.Relay == "turn" && words.Username != "" {
+				go allocate(words.Server, words.Username, words.Credential)
+			}
+		}
 		if kind != websocket.BinaryMessage || len(message) == 0 {
 			continue
 		}
@@ -176,14 +197,11 @@ func run(code string) error {
 				stream.Write(body)
 			}
 		case 'u':
-			for len(body) > 0 && int(body[0]) < len(body) {
-				d := append([]byte(nil), body[1:1+body[0]]...)
-				if len(d) >= 9 && d[0] == 0xC5 { // the console's clock, not for the emulator
-					stamped(binary.BigEndian.Uint32(d[1:]), binary.BigEndian.Uint32(d[5:]))
-				} else {
-					hand(d)
-				}
-				body = body[1+body[0]:]
+			batch(body)
+		case 'a':
+			if len(body) >= 6 {
+				linkAt = &net.UDPAddr{IP: net.IP(append([]byte(nil), body[:4]...)), Port: int(binary.BigEndian.Uint16(body[4:]))}
+				linkHears, linkHeard = false, time.Time{}
 			}
 		}
 		mu.Unlock()
@@ -401,4 +419,99 @@ func stamped(reads, linkMs uint32) {
 		}
 		mu.Unlock()
 	})
+}
+
+// With mu held: datagrams from the Link, by either way, each behind its length.
+func batch(body []byte) {
+	for len(body) > 0 && int(body[0]) < len(body) {
+		d := append([]byte(nil), body[1:1+body[0]]...)
+		switch {
+		case len(d) >= 9 && d[0] == 0xC5: // the console's clock, not for the emulator
+			stamped(binary.BigEndian.Uint32(d[1:]), binary.BigEndian.Uint32(d[5:]))
+		case len(d) >= 2 && d[0] == 0xC6: // over TURN: whether the Link hears this side
+			linkHears = d[1] != 0
+		default:
+			hand(d)
+		}
+		body = body[1+body[0]:]
+	}
+}
+
+// The way over TURN (see the top of the file, and firmware/src/turn.cpp for the Link's end).
+var (
+	relayed   net.PacketConn // this side's allocation
+	linkAt    *net.UDPAddr   // the Link's
+	linkHears bool           // the Link said it hears this side
+	linkHeard time.Time      // the last thing from the Link this way
+)
+
+// The allocation and the Link's address when that way works both ways, or nil.
+func directWay() (net.PacketConn, net.Addr) {
+	mu.Lock()
+	defer mu.Unlock()
+	if relayed == nil || linkAt == nil || !linkHears || time.Since(linkHeard) > 3*time.Second {
+		return nil, nil
+	}
+	return relayed, linkAt
+}
+
+func allocate(server, username, credential string) {
+	socket, err := net.ListenPacket("udp4", "0.0.0.0:0")
+	if err != nil {
+		return
+	}
+	client, err := turn.NewClient(&turn.ClientConfig{STUNServerAddr: server, TURNServerAddr: server, Conn: socket, Username: username, Password: credential})
+	if err == nil {
+		err = client.Listen()
+	}
+	var conn net.PacketConn
+	if err == nil {
+		conn, err = client.Allocate()
+	}
+	if err != nil {
+		fmt.Println("No shorter way to the console (TURN):", err, "- playing through the relay.")
+		return
+	}
+	at := conn.LocalAddr().(*net.UDPAddr)
+	mu.Lock()
+	relayed = conn
+	mu.Unlock()
+	say('a', append(append([]byte(nil), at.IP.To4()...), byte(at.Port>>8), byte(at.Port)))
+	go func() { // twice a second: here, and whether the Link is heard (the first one opens the way to it)
+		was := false
+		for range time.Tick(500 * time.Millisecond) {
+			mu.Lock()
+			to, heard := linkAt, time.Since(linkHeard) < 3*time.Second
+			mu.Unlock()
+			if to == nil {
+				continue
+			}
+			probe := []byte{2, 0xC6, 0}
+			if heard {
+				probe[2] = 1
+			}
+			conn.WriteTo(probe, to)
+			if way, _ := directWay(); (way != nil) != was {
+				was = !was
+				if was {
+					fmt.Println("Playing by the shorter way (TURN).")
+				} else {
+					fmt.Println("The shorter way went quiet: playing through the relay.")
+				}
+			}
+		}
+	}()
+	packet := make([]byte, 1500)
+	for {
+		n, from, err := conn.ReadFrom(packet)
+		if err != nil {
+			return
+		}
+		mu.Lock()
+		if who, ok := from.(*net.UDPAddr); ok && linkAt != nil && who.IP.Equal(linkAt.IP) && who.Port == linkAt.Port {
+			linkHeard = time.Now()
+			batch(packet[:n])
+		}
+		mu.Unlock()
+	}
 }

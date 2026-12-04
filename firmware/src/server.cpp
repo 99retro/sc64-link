@@ -18,6 +18,13 @@
 //   'u' + (length, datagram)...             the game's datagrams, as many as were at hand
 //   (to a player, the last of them can be 0xC5 + reads + Link's milliseconds, 32 bits each:
 //   the console's clock, see join/main.go; never its own message, a relay far away limits how many)
+//   'a' + address (IPv4, port)              where this side is reached over TURN
+//
+// The relay's room can be a continent away from both ends (80 ms each way from Brazil). So
+// the relay also hands out a pass to a TURN server ("turn"), each end takes an allocation
+// there and says where it is ('a'), and the datagrams go that way instead, in the same
+// batches, once each end has heard the other (a datagram 0xC6 + "I hear you" twice a second
+// says so). Quiet for three seconds, and they are back in the room. See turn.cpp.
 //
 // The console sets the pace: its own pad is applied at once at home and told here read by
 // read (pad_locals); the other players' buttons are fixed a few reads ahead of the console
@@ -37,6 +44,7 @@
 #include "pad.h"
 #include "ra.h"
 #include "server.h"
+#include "turn.h"
 
 static const uint16_t LOBBY_PORT = 45000, GAME_PORT = 45001;
 static const uint32_t EEPROM = 0x05002000;
@@ -107,6 +115,13 @@ static volatile TaskHandle_t relay_runs;
 static Queue to_relay, from_relay;              // out: seat, kind, bytes; in: 1 for the relay's own words (text), then the message
 static uint8_t *relay_in, *relay_out, *relay_one, *batch[3];    // (PSRAM) datagrams wait in batch for the end of a turn
 static uint16_t batched[3];
+struct Direct {                                 // a player of the relay, over TURN
+    uint8_t at[6];
+    bool known, hears;                          // their address; they hear this side
+    uint32_t heard, probed;                     // millis() of the last thing from them, and of the last probe to them
+};
+static Direct direct[3];
+static bool turn_told;                          // the players know this side's address
 static uint32_t read_at;                        // millis() when the console was last seen past a read
 static uint32_t slowest[4];                     // ms, since the game started: a send to the relay, the relay's turn, the console's, the sockets'
 static void relay_send(uint8_t via, char kind, const void *data, size_t length);
@@ -642,6 +657,10 @@ static int get(Queue &q, uint8_t *into) {                       // the length of
 
 // A player of the relay is gone: what they held is let go, and their seat in a room not yet playing.
 static void relay_player_left(uint8_t via) {
+    if (via >= 1 && via <= 3) {
+        if (direct[via - 1].known) turn_forget(direct[via - 1].at);
+        direct[via - 1] = Direct();
+    }
     for (int i = 0; i < PEERS; i++) {
         if (lobby[i].via == via) lobby_gone(i);
         if (game[i].via == via) game[i] = Game();
@@ -717,6 +736,7 @@ static void relay_task(void *) {
         relay_code = field(hello, "code");
         relay_up = true;
         logf("netplay: relay: room %s", relay_code.c_str());
+        relay_say(relay, "turn");                               // a pass to a TURN server, if this relay gives them
     } else {
         relay_wanted = false;
         problem = "could not open a room on the relay";
@@ -750,6 +770,16 @@ static void relay_task(void *) {
     esp_transport_destroy(under);
     relay_runs = nullptr;
     vTaskDelete(nullptr);
+}
+
+// Datagrams from a player of the relay, by either way.
+static void batch_in(uint8_t via, const uint8_t *body, int n) {
+    sockaddr_in from = {};
+    from.sin_port = via;
+    for (int at = 0; at < n && at + 1 + body[at] <= n; at += 1 + body[at]) {
+        if (body[at] >= 2 && body[at + 1] == 0xC6) direct[via - 1].hears = body[at + 2];
+        else datagram(body + at + 1, body[at], from);
+    }
 }
 
 static void relay_message(uint8_t *m, int n) {
@@ -787,10 +817,50 @@ static void relay_message(uint8_t *m, int n) {
     } else if (kind == 'T') {
         if (in_game >= 0) game[in_game] = Game();
     } else if (kind == 'u') {
-        sockaddr_in from = {};
-        from.sin_port = via;
-        for (int at = 0; at < n && at + 1 + body[at] <= n; at += 1 + body[at]) datagram(body + at + 1, body[at], from);
+        batch_in(via, body, n);
+    } else if (kind == 'a' && n >= 6) {
+        Direct &d = direct[via - 1];
+        if (d.known) turn_forget(d.at);
+        d = Direct();
+        memcpy(d.at, body, 6);
+        d.known = true;
+        turn_permit(d.at);
+        uint8_t mine[6];
+        if (turn_ready(mine)) relay_send(via, 'a', mine, 6);
     }
+}
+
+// Over TURN: what the players sent, a probe to each twice a second, and this side's address
+// to them once there is one.
+static void turn_turn() {
+    uint8_t from[6], mine[6];
+    uint32_t now = millis();
+    for (int n; (n = turn_receive(from, relay_one, RELAY_MESSAGE)) > 0;) {
+        for (uint8_t seat = 0; seat < 3; seat++) {
+            if (!direct[seat].known || memcmp(direct[seat].at, from, 6)) continue;
+            direct[seat].heard = now ? now : 1;
+            batch_in(seat + 1, relay_one, n);
+        }
+    }
+    if (!turn_ready(mine)) {
+        turn_told = false;
+        return;
+    }
+    for (uint8_t seat = 0; seat < 3; seat++) {
+        Direct &d = direct[seat];
+        if (!d.known) continue;
+        if (!turn_told) relay_send(seat + 1, 'a', mine, 6);
+        if (now - d.probed < 500) continue;
+        d.probed = now;
+        const uint8_t probe[3] = {2, 0xC6, (uint8_t)(d.heard && now - d.heard < 3000)};
+        turn_send(d.at, probe, sizeof probe);
+    }
+    turn_told = true;
+}
+
+static bool is_direct(uint8_t seat) {
+    const Direct &d = direct[seat];
+    return d.known && d.hears && d.heard && millis() - d.heard < 3000 && turn_ready(nullptr);
 }
 
 // With the room's lock held: what came, then what this turn left to send.
@@ -810,16 +880,20 @@ static void relay_turn() {
     }
     if (!relay_up && !relay_wanted && relay_code.length()) {           // the room on the relay is over: so are its players
         relay_code = "";
+        turn_stop();
         memset(batched, 0, sizeof batched);
         for (uint8_t via = 1; via <= 3; via++) relay_player_left(via);
     }
     for (int n; relay_up && (n = get(from_relay, relay_one)) >= 1;) {
         if (!relay_one[0]) {
             relay_message(relay_one + 1, n - 1);
-        } else if (field(String((const char *)relay_one + 1, n - 1), "relay") == "left") {
-            relay_player_left(number(String((const char *)relay_one + 1, n - 1), "player", 0));
+        } else {
+            String words((const char *)relay_one + 1, n - 1), what = field(words, "relay");
+            if (what == "left") relay_player_left(number(words, "player", 0));
+            if (what == "turn" && field(words, "username").length()) turn_start(field(words, "server"), field(words, "username"), field(words, "credential"));
         }
     }
+    turn_turn();
     static uint32_t stamped[3];
     for (uint8_t seat = 0; seat < 3; seat++) {
         // The console's clock, behind the buttons it stamps: reads done, and when. A player far
@@ -833,7 +907,8 @@ static void relay_turn() {
             put32(s + 6, read_at);
             batched[seat] += 10;
         }
-        if (batched[seat]) relay_send(seat + 1, 'u', batch[seat], batched[seat]);
+        if (batched[seat] && is_direct(seat)) turn_send(direct[seat].at, batch[seat], batched[seat]);
+        else if (batched[seat]) relay_send(seat + 1, 'u', batch[seat], batched[seat]);
         batched[seat] = 0;
     }
 }
@@ -1119,7 +1194,7 @@ String server_json() {
     for (int i = 0; i < 4; i++) text += (i ? "," : "") + json(players[i]);
     text += "],\"me\":" + String(me) + ",\"reads\":" + String(reads) + ",\"ahead\":" + String(ahead) + ",\"stalls\":" + String(stalls) +
             ",\"stalled_ms\":" + String(stalled_ms) + ",\"relay\":\"" + (relay_code.length() ? "on" : relay_wanted ? "connecting" : "off") +
-            "\",\"code\":" + json(relay_code) + ",\"slowest_ms\":[" + String(slowest[0]) + "," + String(slowest[1]) + "," + String(slowest[2]) + "," +
+            "\",\"code\":" + json(relay_code) + ",\"direct\":" + String(is_direct(0) + is_direct(1) + is_direct(2)) + ",\"slowest_ms\":[" + String(slowest[0]) + "," + String(slowest[1]) + "," + String(slowest[2]) + "," +
             String(slowest[3]) + "],\"error\":" + json(problem) + "}";
     xSemaphoreGive(guard);
     return text;

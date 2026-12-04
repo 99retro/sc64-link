@@ -157,6 +157,19 @@ measurement). `relay/` deploys on anyone's own account with `npx wrangler deploy
 Link then takes its address in `POST /api/online` (`relay=wss://…`) and sc64-link-join in
 `-relay`.
 
+The shorter way. A room on the relay lives where Cloudflare puts it, and from Brazil that
+is North America: a message took 167 ms from one end to the other. So the relay also hands
+each end a pass to a TURN server (Cloudflare Realtime; secrets `TURN_KEY_ID` and
+`TURN_KEY_TOKEN` on the Worker), the Link (`firmware/src/turn.cpp`) and sc64-link-join each
+take an allocation there, and the game's datagrams go that way over UDP: 59 ms end to end in
+a prototype on the same connection. The room stays for the rest, and for the datagrams
+whenever that way goes quiet for three seconds; without the secrets everything goes through
+the room as before. sc64-link-join also hands the console's buttons to the emulator at the
+console's own pace (the Link stamps them with its clock), which is what keeps the emulator's
+picture even. Mario Kart 64 that way: memory identical in 450 comparisons of 450; of 2205
+controller reads on the emulator, 16 came more than 60 ms after the one before (95 of 2120
+before any of this).
+
 Not tried yet: a real RMG window, two consoles in one room (only one console here), other
 games, three and four players, a player who leaves in the middle.
 

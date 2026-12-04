@@ -13,5 +13,5 @@ void server_start();                            // the console's own room: start
 void server_stop();
 bool server_playing();
 // {"state":"off|waiting|room|playing","host","room","game","players":[names],"me","reads","ahead",
-//  "stalls","stalled_ms","relay":"off|connecting|on","code","error"}
+//  "stalls","stalled_ms","relay":"off|connecting|on","code","direct":players reached over TURN,"error"}
 String server_json();

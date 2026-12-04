@@ -7,12 +7,19 @@
 //
 // The relay's own words are text (JSON), the first being who you are here: {"relay":"room",
 // "code"} for the Link, {"relay":"hello","player"} for a player. It says them again to
-// whoever sends "?" (some WebSocket clients lose what arrives with the handshake). What the
-// room carries is binary. A player's
+// whoever sends "?" (some WebSocket clients lose what arrives with the handshake). To "turn"
+// it answers {"relay":"turn","server","username","credential"}: a pass, good for some hours,
+// to a TURN server, where the Link and a player can meet over UDP by a shorter way than this
+// room (a room can live a continent away from both); without the two secrets below, the
+// answer has no pass and everything keeps coming through here. What the room carries is binary. A player's
 // message reaches the Link with one byte in front, the player's number (1 to 3); the Link
 // puts that byte in front of what it sends, and the player gets the rest.
 //
 // One Durable Object per code, asleep between messages. A room ends when its Link leaves.
+//
+// Secrets (wrangler secret put): TURN_KEY_ID and TURN_KEY_TOKEN, a Cloudflare Realtime TURN key.
+// ponytail: one pass per connection is the only limit on who gets one; a room costs nothing
+// to open, so somebody set on it can collect passes. Rate-limit by address if that happens.
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";       // no I, O, 0 or 1: read aloud, typed on a TV
 const BIGGEST = 20000;                                    // bytes in one message
 
@@ -36,8 +43,9 @@ export default {
 };
 
 export class Room {
-  constructor(state) {
+  constructor(state, env) {
     this.state = state;
+    this.env = env;
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));       // keep-alives do not wake the room
   }
 
@@ -58,7 +66,7 @@ export class Room {
     }
     const pair = new WebSocketPair();
     this.state.acceptWebSocket(pair[1], [String(seat)]);
-    pair[1].serializeAttachment(code);
+    pair[1].serializeAttachment({ code });
     pair[1].send(this.hello(pair[1]));
     if (seat) host.send(JSON.stringify({ relay: "joined", player: seat }));
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -66,11 +74,15 @@ export class Room {
 
   hello(who) {
     const seat = Number(this.state.getTags(who)[0]);
-    return JSON.stringify(seat ? { relay: "hello", player: seat } : { relay: "room", code: who.deserializeAttachment() });
+    return JSON.stringify(seat ? { relay: "hello", player: seat } : { relay: "room", code: who.deserializeAttachment().code });
   }
 
   webSocketMessage(from, message) {
-    if (typeof message === "string") return message === "?" ? from.send(this.hello(from)) : undefined;
+    if (typeof message === "string") {
+      if (message === "?") from.send(this.hello(from));
+      if (message === "turn") return this.turn(from);
+      return;
+    }
     if (message.byteLength > BIGGEST) return from.close(1009, "too big");
     const seat = Number(this.state.getTags(from)[0]);
     if (seat) {
@@ -81,6 +93,24 @@ export class Room {
     } else if (message.byteLength) {
       this.seat(new Uint8Array(message, 0, 1)[0] || -1)?.send(message.slice(1));
     }
+  }
+
+  async turn(who) {
+    const pass = { relay: "turn" };
+    const kept = who.deserializeAttachment();
+    if (this.env.TURN_KEY_ID && !kept.turn) {
+      who.serializeAttachment({ ...kept, turn: true });
+      const answer = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.env.TURN_KEY_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ttl: 6 * 3600 }),
+      }).catch(() => null);
+      const server = answer?.ok ? (await answer.json()).iceServers?.find((s) => s.username) : null;
+      if (server) Object.assign(pass, { server: "turn.cloudflare.com:3478", username: server.username, credential: server.credential });
+    }
+    try {
+      who.send(JSON.stringify(pass));
+    } catch {}
   }
 
   webSocketClose(from) {
