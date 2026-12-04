@@ -187,6 +187,9 @@ progress{width:100%;height:12px;accent-color:var(--green)}
         <h2 data-t="s_link" style="border-top:0"></h2>
         <p class="note pad" style="margin:0" data-t="s_note"></p>
         <div class="list" id="s_list"></div>
+        <h2>Google Drive</h2>
+        <p class="note pad" style="margin:0" data-t="dr_note"></p>
+        <div id="dr_box"></div>
         <h2 data-t="s_card"></h2>
         <p class="note pad" style="margin:0" data-t="s_card_note"></p>
         <div class="list" id="s_card"></div>
@@ -463,7 +466,19 @@ $("ra_label").oninput=()=>labelDirty=true;$("ra_label").onchange=()=>api("ra",{l
 $("t_in").insertAdjacentHTML("beforeend",`<div class="acts">${btn("S","s",T.logout,"logout")}</div>`);$("logout").onclick=()=>api("ra",{logout:1}).then(poll);
 
 // ---- saves
-function saves(){api("saves").then(s=>{$("s_list").innerHTML=s.files.length?s.files.map(f=>`<div class="row"><a class="n" style="color:inherit" href="${API}/saves/${q(f.name)}" download>${esc(f.name)}</a><span class="v">${bytes(f.size)}, ${esc(f.time)}</span><button class="tool" data-n="${esc(f.name)}">✕</button></div>`).join(""):`<div class="empty">${T.s_none}</div>`;
+// The save copies in the owner's Google Drive: signed in with a code typed at Google's page.
+let driveTimer;
+function drive(what){clearTimeout(driveTimer);api("drive"+(what?"?do="+what:""),what?{x:1}:undefined).then(d=>{const box=$("dr_box");if(!box)return;
+  const error=d.error?`<p class="note"><b>${esc(said(d.error))}</b></p>`:"";
+  if(d.state==="code")box.innerHTML=`<div class="pad"><p class="note" style="margin-top:0">${fmt(T.dr_code,`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url.replace(/^https?:\/\/(www\.)?/,""))}</a>`)}</p>
+    <p class="title" style="font-size:30px;letter-spacing:.14em;user-select:all;margin-top:8px">${esc(d.code)}</p><p class="note">${T.dr_waiting}</p><div class="acts">${btn("B","b",T.cancel,"dr_off")}</div></div>`;
+  else if(d.state==="asking")box.innerHTML=`<div class="pad"><p class="note" style="margin-top:0">${T.dr_asking}</p></div>`;
+  else if(d.state==="on")box.innerHTML=`<div class="list">${kv(T.dr_account,esc(d.account||"Google"))}${kv(T.dr_folder,esc(d.folder))}${kv(T.dr_last,esc(d.last||T.dr_never))}</div><div class="pad">${error}<div class="acts">${btn("B","b",T.dr_disconnect,"dr_off")}</div></div>`;
+  else box.innerHTML=`<div class="pad">${error}<div class="acts">${btn("A","a",T.dr_connect,"dr_on")}</div></div>`;
+  if($("dr_on"))$("dr_on").onclick=()=>drive("connect");
+  if($("dr_off"))$("dr_off").onclick=async()=>{if(d.state!=="on"||await ask(T.dr_confirm,undefined,T.dr_disconnect,true))drive("disconnect")};
+  if(what||d.state==="code"||d.state==="asking")driveTimer=setTimeout(()=>{if($("saves")&&!$("saves").hidden)drive()},2000)}).catch(()=>{})}
+function saves(){drive();api("saves").then(s=>{$("s_list").innerHTML=s.files.length?s.files.map(f=>`<div class="row"><a class="n" style="color:inherit" href="${API}/saves/${q(f.name)}" download>${esc(f.name)}</a><span class="v">${bytes(f.size)}, ${esc(f.time)}</span><button class="tool" data-n="${esc(f.name)}">✕</button></div>`).join(""):`<div class="empty">${T.s_none}</div>`;
     $("s_list").querySelectorAll("button").forEach(b=>b.onclick=async()=>{if(await ask(fmt(T.confirm_del,b.dataset.n),undefined,T.del,true))api("saves",{rm:b.dataset.n}).then(saves)})}).catch(()=>{});
   api("fs?path="+q("/cpak_saves")).then(r=>{const f=r.entries.filter(e=>!e.d);$("s_card").innerHTML=f.length?f.map(e=>`<div class="row"><a class="n" style="color:inherit" href="${file("/cpak_saves/"+e.n)}" download="${esc(e.n)}">${esc(e.n)}</a><span class="v">${bytes(e.s)}</span></div>`).join(""):`<div class="empty">${T.s_card_none}</div>`})
    .catch(e=>{$("s_card").innerHTML=`<div class="empty">${esc(e.status===409?T.s_card_none:why(e))}</div>`})}

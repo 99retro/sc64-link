@@ -17,7 +17,8 @@
 //
 // One Durable Object per code, asleep between messages. A room ends when its Link leaves.
 //
-// Secrets (wrangler secret put): TURN_KEY_ID and TURN_KEY_TOKEN, a Cloudflare Realtime TURN key.
+// Secrets (wrangler secret put): TURN_KEY_ID and TURN_KEY_TOKEN, a Cloudflare Realtime TURN key;
+// GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for the save copies in Google Drive (see drive below).
 // ponytail: one pass per connection is the only limit on who gets one; a room costs nothing
 // to open, so somebody set on it can collect passes. Rate-limit by address if that happens.
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";       // no I, O, 0 or 1: read aloud, typed on a TV
@@ -27,6 +28,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/") return new Response("SC64 Link relay\n");
+    if (url.pathname === "/drive/code" || url.pathname === "/drive/token") return drive(url.pathname, request, env);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket\n", { status: 426 });
     const enter = (role, code) => env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/${role}/${code}`, request);
     if (url.pathname === "/host") {
@@ -41,6 +43,40 @@ export default {
     return join ? enter("join", join[1].toUpperCase()) : new Response("not found\n", { status: 404 });
   },
 };
+
+// The Link keeps copies of game saves in its owner's Google Drive (firmware/src/drive.cpp).
+// Google's sign-in for devices wants the app's client id and secret with every request for a
+// token; they live here (secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, an OAuth client of
+// the type "TVs and Limited Input devices"), and the Link asks through these two doors:
+//
+//   POST /drive/code                      a code for the owner to type at Google's page
+//   POST /drive/token  device_code=...    has the owner done it? the tokens, once they have
+//   POST /drive/token  refresh_token=...  a new access token
+//
+// What Google answers is passed on as it is, and nothing is kept. The saves themselves go
+// from the Link straight to Google.
+async function drive(path, request, env) {
+  if (request.method !== "POST") return new Response("POST\n", { status: 405 });
+  if (!env.GOOGLE_CLIENT_ID) return Response.json({ error: "not_configured" }, { status: 501 });
+  const said = new URLSearchParams(await request.text());
+  const form = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID });
+  let to = "https://oauth2.googleapis.com/device/code";
+  if (path === "/drive/code") {
+    form.set("scope", "https://www.googleapis.com/auth/drive.file");        // only the files the Link itself makes
+  } else {
+    to = "https://oauth2.googleapis.com/token";
+    form.set("client_secret", env.GOOGLE_CLIENT_SECRET);
+    if (said.get("refresh_token")) {
+      form.set("grant_type", "refresh_token");
+      form.set("refresh_token", said.get("refresh_token"));
+    } else {
+      form.set("grant_type", "urn:ietf:params:oauth:grant-type:device_code");
+      form.set("device_code", said.get("device_code") || "");
+    }
+  }
+  const answer = await fetch(to, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
+  return new Response(answer.body, { status: answer.status, headers: { "Content-Type": "application/json" } });
+}
 
 export class Room {
   constructor(state, env) {

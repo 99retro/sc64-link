@@ -43,6 +43,7 @@
 #include "pad.h"
 #include "popup.h"
 #include "ra.h"
+#include "drive.h"
 #include "server.h"
 #include "ui.h"
 #include <Preferences.h>
@@ -779,6 +780,7 @@ static void backup_save() {
     LittleFS.rename(path + ".tmp", path);
     stored_crc = crc;
     logf("saves: backed up %s (%lu bytes)", path.c_str(), (unsigned long)length);
+    drive_changed();
 }
 
 // ---------------------------------------------------------------- clock
@@ -1593,6 +1595,14 @@ void setup() {
     web.on("/api/wifi/scan", guarded(api_wifi_scan));
     web.on("/api/wifi", guarded(api_wifi));
     web.on("/api/saves", guarded(api_saves));
+    // The save copies in the owner's Google Drive (drive.h). GET: the state. POST do=connect | disconnect | sync
+    web.on("/api/drive", guarded([] {
+        String what = web.arg("do");
+        if (what == "connect") drive_connect();
+        else if (what == "disconnect") drive_disconnect();
+        else if (what == "sync") drive_changed();
+        send_json(drive_json());
+    }));
     web.on("/api/restart", guarded(api_restart));
     web.on("/api/mqtt", guarded(api_mqtt));
     web.on("/api/system", guarded(api_system));
@@ -1710,6 +1720,9 @@ void setup() {
     pad_begin();
     netplay_begin();
     server_begin();
+    String sign_in = RELAY;                                 // (the relay's other face: https, for Google's sign-in)
+    sign_in.replace("wss://", "https://");
+    drive_begin(sign_in);
     mqtt_begin(id);
 }
 
