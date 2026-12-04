@@ -170,6 +170,14 @@ picture even. Mario Kart 64 that way: memory identical in 450 comparisons of 450
 controller reads on the emulator, 16 came more than 60 ms after the one before (95 of 2120
 before any of this).
 
+Straight, when it can be. Even 59 ms each way is felt on the other player's controller,
+which goes to the console and comes back as the picture. So the two ends also try each
+other with nobody between: each says how the TURN server sees its socket from outside and
+where it is on its own network, both probe those, and the datagrams go straight once each
+hears the other (the same network, or routers that let it happen), with TURN and then the
+room behind it. Only tried with both ends on one network, where it is the local network's
+delay; between two homes it depends on both routers and has not been tried.
+
 Not tried yet: a real RMG window, two consoles in one room (only one console here), other
 games, three and four players, a player who leaves in the middle.
 

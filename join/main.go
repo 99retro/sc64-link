@@ -15,10 +15,13 @@
 // The relay's room can be far from both ends. When the relay gives a pass to a TURN server,
 // this side and the Link each take an allocation there and the game's datagrams go that way,
 // over UDP; the room stays for everything else, and for the datagrams when that way is quiet.
+// And when the two can reach each other with nobody between (the same network, or routers
+// that let it happen), the datagrams go straight.
 package main
 
 import (
 	"bufio"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"flag"
@@ -139,9 +142,9 @@ func run(code string) error {
 			select {
 			case message := <-out:
 				// Datagrams that are waiting behind this one go with it: fewer, larger messages.
-				way, to := directWay()
+				send := directWay()
 				most := 4000
-				if way != nil {
+				if send != nil {
 					most = 1100 // one UDP packet
 				}
 				for more := true; more && message[0] == 'u' && len(message) < most; {
@@ -157,8 +160,8 @@ func run(code string) error {
 						more = false
 					}
 				}
-				if way != nil && message[0] == 'u' {
-					way.WriteTo(message[1:], to)
+				if send != nil && message[0] == 'u' {
+					send(message[1:])
 					continue
 				}
 				relay.WriteMessage(websocket.BinaryMessage, message)
@@ -201,8 +204,13 @@ func run(code string) error {
 			batch(body)
 		case 'a':
 			if len(body) >= 6 {
-				linkAt = &net.UDPAddr{IP: net.IP(append([]byte(nil), body[:4]...)), Port: int(binary.BigEndian.Uint16(body[4:]))}
+				linkAt = address(body)
 				linkHears, linkHeard = false, time.Time{}
+				linkTries, linkStraight, linkHearsStraight, linkHeardStraight = nil, nil, false, time.Time{}
+				if len(body) >= 26 {
+					linkTries = []*net.UDPAddr{address(body[6:]), address(body[12:])}
+					linkToken = append([]byte(nil), body[18:26]...)
+				}
 			}
 		}
 		mu.Unlock()
@@ -444,8 +452,8 @@ func batch(body []byte) {
 		switch {
 		case len(d) >= 9 && d[0] == 0xC5: // the console's clock, not for the emulator
 			stamped(binary.BigEndian.Uint32(d[1:]), binary.BigEndian.Uint32(d[5:]))
-		case len(d) >= 2 && d[0] == 0xC6: // over TURN: whether the Link hears this side
-			linkHears = d[1] != 0
+		case len(d) >= 2 && d[0] == 0xC6: // whether the Link hears this side: over TURN, straight
+			linkHears, linkHearsStraight = d[1]&1 != 0, d[1]&2 != 0
 		default:
 			hand(d)
 		}
@@ -453,73 +461,154 @@ func batch(body []byte) {
 	}
 }
 
-// The way over TURN (see the top of the file, and firmware/src/turn.cpp for the Link's end).
+// The ways that are not the room (see the top of the file, and firmware/src/turn.cpp for the
+// Link's end). One socket for both: the TURN server's packets, and the Link's when it comes
+// straight, which begin with eight bytes only the two of us know.
 var (
+	socket    net.PacketConn // this side's, to the TURN server and to the Link
 	relayed   net.PacketConn // this side's allocation
 	linkAt    *net.UDPAddr   // the Link's
-	linkHears bool           // the Link said it hears this side
-	linkHeard time.Time      // the last thing from the Link this way
+	linkHears bool           // the Link said it hears this side that way
+	linkHeard time.Time      // the last thing from the Link that way
+
+	linkTries         []*net.UDPAddr // straight: where the Link said to try,
+	linkStraight      *net.UDPAddr   // where it was heard from,
+	linkToken, token  []byte         // what goes in front of what is sent to it, and of what comes
+	linkHearsStraight bool
+	linkHeardStraight time.Time
 )
 
-// The allocation and the Link's address when that way works both ways, or nil.
-func directWay() (net.PacketConn, net.Addr) {
+func address(six []byte) *net.UDPAddr {
+	return &net.UDPAddr{IP: net.IP(append([]byte(nil), six[:4]...)), Port: int(binary.BigEndian.Uint16(six[4:]))}
+}
+
+func six(a *net.UDPAddr) []byte {
+	ip := a.IP.To4()
+	if ip == nil {
+		ip = net.IPv4zero.To4()
+	}
+	return append(append([]byte(nil), ip...), byte(a.Port>>8), byte(a.Port))
+}
+
+// 2: straight to the Link, 1: over TURN, 0: through the room. With mu held.
+func way() int {
+	switch {
+	case relayed == nil || linkAt == nil:
+		return 0
+	case linkStraight != nil && linkHearsStraight && time.Since(linkHeardStraight) < 3*time.Second:
+		return 2
+	case linkHears && time.Since(linkHeard) < 3*time.Second:
+		return 1
+	}
+	return 0
+}
+
+// How to send datagrams to the Link without the room, or nil.
+func directWay() func([]byte) {
 	mu.Lock()
 	defer mu.Unlock()
-	if relayed == nil || linkAt == nil || !linkHears || time.Since(linkHeard) > 3*time.Second {
-		return nil, nil
+	switch way() {
+	case 2:
+		to, front := linkStraight, linkToken
+		return func(b []byte) { socket.WriteTo(append(append([]byte(nil), front...), b...), to) }
+	case 1:
+		conn, to := relayed, linkAt
+		return func(b []byte) { conn.WriteTo(b, to) }
 	}
-	return relayed, linkAt
+	return nil
 }
 
 func allocate(server, username, credential string) {
-	socket, err := net.ListenPacket("udp4", "0.0.0.0:0")
+	conn, err := net.ListenPacket("udp4", "0.0.0.0:0")
 	if err != nil {
 		return
 	}
-	client, err := turn.NewClient(&turn.ClientConfig{STUNServerAddr: server, TURNServerAddr: server, Conn: socket, Username: username, Password: credential})
-	if err == nil {
-		err = client.Listen()
+	at, err := net.ResolveUDPAddr("udp4", server)
+	if err != nil {
+		return
 	}
-	var conn net.PacketConn
-	if err == nil {
-		conn, err = client.Allocate()
+	client, err := turn.NewClient(&turn.ClientConfig{STUNServerAddr: server, TURNServerAddr: server, Conn: conn, Username: username, Password: credential})
+	if err != nil {
+		return
 	}
+	mine := make([]byte, 8)
+	rand.Read(mine)
+	mu.Lock()
+	socket, token = conn, mine
+	mu.Unlock()
+	go func() { // the socket's packets: the server's to the TURN client, the Link's own to the game
+		packet := make([]byte, 1600)
+		for {
+			n, from, err := conn.ReadFrom(packet)
+			if err != nil {
+				return
+			}
+			who, _ := from.(*net.UDPAddr)
+			if who != nil && who.IP.Equal(at.IP) && who.Port == at.Port {
+				client.HandleInbound(packet[:n], from)
+				continue
+			}
+			mu.Lock()
+			if who != nil && n > 8 && linkToken != nil && string(packet[:8]) == string(token) {
+				linkStraight, linkHeardStraight = who, time.Now()
+				batch(packet[8:n])
+			}
+			mu.Unlock()
+		}
+	}()
+	allocation, err := client.Allocate()
 	if err != nil {
 		fmt.Println("No shorter way to the console (TURN):", err, "- playing through the relay.")
 		return
 	}
-	at := conn.LocalAddr().(*net.UDPAddr)
+	outside := &net.UDPAddr{IP: net.IPv4zero}
+	if seen, err := client.SendBindingRequest(); err == nil {
+		outside, _ = seen.(*net.UDPAddr)
+	}
+	local := &net.UDPAddr{IP: net.IPv4zero, Port: conn.LocalAddr().(*net.UDPAddr).Port}
+	if route, err := net.Dial("udp4", server); err == nil { // (nothing is sent: only which of this machine's addresses leads out)
+		local.IP = route.LocalAddr().(*net.UDPAddr).IP
+		route.Close()
+	}
 	mu.Lock()
-	relayed = conn
+	relayed = allocation
 	mu.Unlock()
-	say('a', append(append([]byte(nil), at.IP.To4()...), byte(at.Port>>8), byte(at.Port)))
-	go func() { // twice a second: here, and whether the Link is heard (the first one opens the way to it)
-		was := false
+	say('a', append(append(append(six(allocation.LocalAddr().(*net.UDPAddr)), six(outside)...), six(local)...), mine...))
+	go func() { // twice a second, by each way: here, and how the Link is heard (the first ones open the ways)
+		was := 0
 		for range time.Tick(500 * time.Millisecond) {
 			mu.Lock()
-			to, heard := linkAt, time.Since(linkHeard) < 3*time.Second
+			to, tries, front, heardFrom := linkAt, linkTries, linkToken, linkStraight
+			probe := []byte{2, 0xC6, 0}
+			if time.Since(linkHeard) < 3*time.Second {
+				probe[2] |= 1
+			}
+			if time.Since(linkHeardStraight) < 3*time.Second {
+				probe[2] |= 2
+			}
+			now := way()
 			mu.Unlock()
 			if to == nil {
 				continue
 			}
-			probe := []byte{2, 0xC6, 0}
-			if heard {
-				probe[2] = 1
+			allocation.WriteTo(probe, to)
+			if heardFrom != nil {
+				tries = append(append([]*net.UDPAddr(nil), tries...), heardFrom)
 			}
-			conn.WriteTo(probe, to)
-			if way, _ := directWay(); (way != nil) != was {
-				was = !was
-				if was {
-					fmt.Println("Playing by the shorter way (TURN).")
-				} else {
-					fmt.Println("The shorter way went quiet: playing through the relay.")
+			for _, try := range tries {
+				if !try.IP.IsUnspecified() {
+					conn.WriteTo(append(append([]byte(nil), front...), probe...), try)
 				}
+			}
+			if now != was {
+				was = now
+				fmt.Println([]string{"Playing through the relay.", "Playing by the shorter way (TURN).", "Playing straight with the console."}[now])
 			}
 		}
 	}()
 	packet := make([]byte, 1500)
 	for {
-		n, from, err := conn.ReadFrom(packet)
+		n, from, err := allocation.ReadFrom(packet)
 		if err != nil {
 			return
 		}

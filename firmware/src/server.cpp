@@ -26,6 +26,13 @@
 // batches, once each end has heard the other (a datagram 0xC6 + "I hear you" twice a second
 // says so). Quiet for three seconds, and they are back in the room. See turn.cpp.
 //
+// Shorter still is straight from one to the other. 'a' goes on with two more addresses, how
+// the TURN server sees the sender's socket from outside and where it is on its own network,
+// and eight bytes the other end puts in front of whatever it sends straight (so a stranger's
+// datagram is nobody's). Both ends probe those addresses as well; the probe's third byte has
+// bit 0 for "I hear you over TURN" and bit 1 for "I hear you straight". Straight when both
+// do, else TURN, else the room.
+//
 // The console sets the pace: its own pad is applied at once at home and told here read by
 // read (pad_locals); the other players' buttons are fixed a few reads ahead of the console
 // from the last thing each of them sent, and everyone gets the same answer for a read.
@@ -115,10 +122,14 @@ static volatile TaskHandle_t relay_runs;
 static Queue to_relay, from_relay;              // out: seat, kind, bytes; in: 1 for the relay's own words (text), then the message
 static uint8_t *relay_in, *relay_out, *relay_one, *batch[3];    // (PSRAM) datagrams wait in batch for the end of a turn
 static uint16_t batched[3];
-struct Direct {                                 // a player of the relay, over TURN
+struct Direct {                                 // a player of the relay, over TURN or straight
     uint8_t at[6];
     bool known, hears;                          // their address; they hear this side
     uint32_t heard, probed;                     // millis() of the last thing from them, and of the last probe to them
+    uint8_t tries[2][6], straight[6];           // straight: where they said to try, and where they were heard from
+    uint8_t theirs[8], mine[8];                 // in front of what goes to them straight, and of what comes
+    bool can_try, hears_straight;
+    uint32_t heard_straight;
 };
 static Direct direct[3];
 static bool turn_told;                          // the players know this side's address
@@ -772,14 +783,27 @@ static void relay_task(void *) {
     vTaskDelete(nullptr);
 }
 
-// Datagrams from a player of the relay, by either way.
+// Datagrams from a player of the relay, by any way.
 static void batch_in(uint8_t via, const uint8_t *body, int n) {
     sockaddr_in from = {};
     from.sin_port = via;
     for (int at = 0; at < n && at + 1 + body[at] <= n; at += 1 + body[at]) {
-        if (body[at] >= 2 && body[at + 1] == 0xC6) direct[via - 1].hears = body[at + 2];
-        else datagram(body + at + 1, body[at], from);
+        if (body[at] >= 2 && body[at + 1] == 0xC6) {
+            direct[via - 1].hears = body[at + 2] & 1;
+            direct[via - 1].hears_straight = body[at + 2] & 2;
+        } else {
+            datagram(body + at + 1, body[at], from);
+        }
     }
+}
+
+// This side's addresses, and what this player is to put in front of what they send straight.
+static void tell(uint8_t seat) {
+    uint8_t all[26];
+    turn_ready(all);
+    turn_own(all + 6, all + 12);
+    memcpy(all + 18, direct[seat].mine, 8);
+    relay_send(seat + 1, 'a', all, sizeof all);
 }
 
 static void relay_message(uint8_t *m, int n) {
@@ -824,43 +848,74 @@ static void relay_message(uint8_t *m, int n) {
         d = Direct();
         memcpy(d.at, body, 6);
         d.known = true;
+        if (n >= 26) {
+            memcpy(d.tries, body + 6, 12);
+            memcpy(d.theirs, body + 18, 8);
+            d.can_try = true;
+        }
+        esp_fill_random(d.mine, sizeof d.mine);
         turn_permit(d.at);
-        uint8_t mine[6];
-        if (turn_ready(mine)) relay_send(via, 'a', mine, 6);
+        if (turn_ready(nullptr)) tell(via - 1);
     }
+}
+
+static bool heard_lately(uint32_t when) { return when && millis() - when < 3000; }
+
+// 2: straight to this player, 1: over TURN, 0: through the room.
+static int way(uint8_t seat) {
+    const Direct &d = direct[seat];
+    if (!d.known || !turn_ready(nullptr)) return 0;
+    if (d.hears_straight && heard_lately(d.heard_straight)) return 2;
+    return d.hears && heard_lately(d.heard);
+}
+
+static void straight(const Direct &d, const uint8_t to[6], const uint8_t *data, size_t length) {
+    static uint8_t packet[8 + BATCH];
+    if (length > BATCH) return;
+    memcpy(packet, d.theirs, 8);
+    memcpy(packet + 8, data, length);
+    turn_direct(to, packet, 8 + length);
 }
 
 // Over TURN: what the players sent, a probe to each twice a second, and this side's address
 // to them once there is one.
 static void turn_turn() {
-    uint8_t from[6], mine[6];
-    uint32_t now = millis();
-    for (int n; (n = turn_receive(from, relay_one, RELAY_MESSAGE)) > 0;) {
+    uint8_t from[6];
+    uint32_t now = millis() ? millis() : 1;
+    bool is_straight = false;
+    for (int n; (n = turn_receive(from, relay_one, RELAY_MESSAGE, is_straight)) > 0;) {
         for (uint8_t seat = 0; seat < 3; seat++) {
-            if (!direct[seat].known || memcmp(direct[seat].at, from, 6)) continue;
-            direct[seat].heard = now ? now : 1;
-            batch_in(seat + 1, relay_one, n);
+            Direct &d = direct[seat];
+            if (!d.known) continue;
+            if (is_straight && n > 8 && !memcmp(d.mine, relay_one, 8)) {
+                memcpy(d.straight, from, 6);
+                d.heard_straight = now;
+                batch_in(seat + 1, relay_one + 8, n - 8);
+            } else if (!is_straight && !memcmp(d.at, from, 6)) {
+                d.heard = now;
+                batch_in(seat + 1, relay_one, n);
+            }
         }
     }
-    if (!turn_ready(mine)) {
+    if (!turn_ready(nullptr)) {
         turn_told = false;
         return;
     }
     for (uint8_t seat = 0; seat < 3; seat++) {
         Direct &d = direct[seat];
         if (!d.known) continue;
-        if (!turn_told) relay_send(seat + 1, 'a', mine, 6);
+        if (!turn_told) tell(seat);
         if (now - d.probed < 500) continue;
         d.probed = now;
-        const uint8_t probe[3] = {2, 0xC6, (uint8_t)(d.heard && now - d.heard < 3000)};
+        const uint8_t probe[3] = {2, 0xC6, (uint8_t)(heard_lately(d.heard) | heard_lately(d.heard_straight) << 1)};
         turn_send(d.at, probe, sizeof probe);
+        if (d.can_try) {
+            straight(d, d.tries[0], probe, sizeof probe);
+            straight(d, d.tries[1], probe, sizeof probe);
+            if (d.heard_straight && memcmp(d.straight, d.tries[0], 6) && memcmp(d.straight, d.tries[1], 6)) straight(d, d.straight, probe, sizeof probe);
+        }
     }
     turn_told = true;
-}
-
-static bool is_direct(uint8_t seat) {
-    const Direct &d = direct[seat];
-    return d.known && d.hears && d.heard && millis() - d.heard < 3000 && turn_ready(nullptr);
 }
 
 // With the room's lock held: what came, then what this turn left to send.
@@ -907,7 +962,9 @@ static void relay_turn() {
             put32(s + 6, read_at);
             batched[seat] += 10;
         }
-        if (batched[seat] && is_direct(seat)) turn_send(direct[seat].at, batch[seat], batched[seat]);
+        int by = batched[seat] ? way(seat) : 0;
+        if (by == 2) straight(direct[seat], direct[seat].straight, batch[seat], batched[seat]);
+        else if (by == 1) turn_send(direct[seat].at, batch[seat], batched[seat]);
         else if (batched[seat]) relay_send(seat + 1, 'u', batch[seat], batched[seat]);
         batched[seat] = 0;
     }
@@ -1194,7 +1251,7 @@ String server_json() {
     for (int i = 0; i < 4; i++) text += (i ? "," : "") + json(players[i]);
     text += "],\"me\":" + String(me) + ",\"reads\":" + String(reads) + ",\"ahead\":" + String(ahead) + ",\"stalls\":" + String(stalls) +
             ",\"stalled_ms\":" + String(stalled_ms) + ",\"relay\":\"" + (relay_code.length() ? "on" : relay_wanted ? "connecting" : "off") +
-            "\",\"code\":" + json(relay_code) + ",\"direct\":" + String(is_direct(0) + is_direct(1) + is_direct(2)) + ",\"slowest_ms\":[" + String(slowest[0]) + "," + String(slowest[1]) + "," + String(slowest[2]) + "," +
+            "\",\"code\":" + json(relay_code) + ",\"direct\":" + String((way(0) > 0) + (way(1) > 0) + (way(2) > 0)) + ",\"straight\":" + String((way(0) > 1) + (way(1) > 1) + (way(2) > 1)) + ",\"slowest_ms\":[" + String(slowest[0]) + "," + String(slowest[1]) + "," + String(slowest[2]) + "," +
             String(slowest[3]) + "],\"error\":" + json(problem) + "}";
     xSemaphoreGive(guard);
     return text;

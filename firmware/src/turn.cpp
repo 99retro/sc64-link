@@ -5,6 +5,10 @@
 // server's name up, once). Requests go one at a time; the first is refused on purpose (401,
 // with the realm and a nonce), and what follows is signed.
 //
+// The same socket is the one for the straight way: the server says how it sees this socket
+// from outside (the mapped address), a peer that can reach that, or the local address on the
+// same network, sends to it as it is, and turn_direct() answers the same way.
+//
 // ponytail: Send and Data indications (36 bytes on every datagram), not channels: bind
 // channels if the traffic is ever worth the saving. IPv4 and UDP to the server only.
 #include <WiFi.h>
@@ -16,14 +20,14 @@
 static const uint32_t COOKIE = 0x2112A442;
 enum { ALLOCATE = 0x003, REFRESH = 0x004, PERMIT = 0x008, SEND = 0x016, DATA = 0x017 };
 enum { USERNAME = 0x06, INTEGRITY = 0x08, ERROR_CODE = 0x09, LIFETIME = 0x0D, PEER = 0x12, PAYLOAD = 0x13, REALM = 0x14,
-       NONCE = 0x15, RELAYED = 0x16, TRANSPORT = 0x19 };
+       NONCE = 0x15, RELAYED = 0x16, TRANSPORT = 0x19, MAPPED = 0x20 };
 static const size_t PACKET = 1500;
 static const uint32_t PERMIT_EVERY = 240000;            // a permission lasts five minutes
 
 static int fd = -1;
 static sockaddr_in server;
 static String user, pass, realm, nonce;
-static uint8_t key[16], relayed[6], *out, *in;          // (the two packets are in PSRAM)
+static uint8_t key[16], relayed[6], mapped[6], *out, *in;          // (the two packets are in PSRAM)
 static bool ready, signing;
 static uint32_t refresh_due, counter;
 
@@ -176,6 +180,7 @@ static void answered(uint16_t type, const uint8_t *a, size_t length) {
             logf("netplay: turn: an allocation with no address");
             return shut();
         }
+        if (!show(find(a, length, MAPPED, n), n, mapped)) memset(mapped, 0, sizeof mapped);
         ready = true;
         logf("netplay: turn: allocated");
     }
@@ -240,6 +245,25 @@ bool turn_ready(uint8_t at[6]) {
     return ready;
 }
 
+void turn_own(uint8_t outside[6], uint8_t local[6]) {
+    sockaddr_in here = {};
+    socklen_t size = sizeof here;
+    getsockname(fd, (sockaddr *)&here, &size);
+    uint32_t ip = (uint32_t)WiFi.localIP();
+    memcpy(outside, mapped, 6);
+    memcpy(local, &ip, 4);
+    memcpy(local + 4, &here.sin_port, 2);
+}
+
+void turn_direct(const uint8_t to[6], const uint8_t *data, size_t length) {
+    if (fd < 0) return;
+    sockaddr_in peer = {};
+    peer.sin_family = AF_INET;
+    memcpy(&peer.sin_addr.s_addr, to, 4);
+    memcpy(&peer.sin_port, to + 4, 2);
+    sendto(fd, data, length, 0, (const sockaddr *)&peer, sizeof peer);
+}
+
 void turn_permit(const uint8_t peer[6]) {
     int slot = -1;
     for (int i = 2; i >= 0; i--) {
@@ -270,9 +294,20 @@ void turn_send(const uint8_t peer[6], const uint8_t *data, size_t length) {
     transmit(at);
 }
 
-int turn_receive(uint8_t peer[6], uint8_t *into, size_t room) {
+int turn_receive(uint8_t peer[6], uint8_t *into, size_t room, bool &direct) {
     if (fd < 0) return 0;
-    for (int n; (n = recv(fd, in, PACKET, 0)) > 0;) {
+    sockaddr_in from;
+    socklen_t size = sizeof from;
+    for (int n; (n = recvfrom(fd, in, PACKET, 0, (sockaddr *)&from, &size)) > 0; size = sizeof from) {
+        if (from.sin_addr.s_addr != server.sin_addr.s_addr || from.sin_port != server.sin_port) {     // not the server: the straight way
+            if ((size_t)n > room) continue;
+            memcpy(peer, &from.sin_addr.s_addr, 4);
+            memcpy(peer + 4, &from.sin_port, 2);
+            memcpy(into, in, n);
+            direct = true;
+            return n;
+        }
+        direct = false;
         if (n < 20 || be32(in + 4) != COOKIE || get16(in + 2) + 20 > n) continue;
         uint16_t type = get16(in);
         size_t length = get16(in + 2), has = 0, has_peer = 0;
