@@ -31,11 +31,10 @@ static esp_err_t on_http(esp_http_client_event_t *event) {
     return ESP_OK;
 }
 
-static void check() {
-    state = CHECKING;
-    String body;
+bool page_text(const char *url, String &body) {
+    body = "";
     esp_http_client_config_t config = {};
-    config.url = MANIFEST;
+    config.url = url;
     config.timeout_ms = 20000;
     config.crt_bundle_attach = esp_crt_bundle_attach;
     config.event_handler = on_http;
@@ -43,6 +42,13 @@ static void check() {
     esp_http_client_handle_t http = esp_http_client_init(&config);
     bool ok = esp_http_client_perform(http) == ESP_OK && esp_http_client_get_status_code(http) == 200;
     esp_http_client_cleanup(http);
+    return ok;
+}
+
+static void check() {
+    state = CHECKING;
+    String body;
+    bool ok = page_text(MANIFEST, body);
     int at = body.indexOf("\"version\"");
     at = at < 0 ? -1 : body.indexOf('"', body.indexOf(':', at));
     int end = at < 0 ? -1 : body.indexOf('"', at + 1);

@@ -13,6 +13,11 @@ void netplay_host(const String &server, uint16_t port, const String &room, const
 // The console takes their save for the game (the cartridge's own is overwritten in memory).
 void netplay_join(const String &server, uint16_t port, const String &room, const String &name, const String &md5,
                   const String &path, int ahead);
+// Or join a room on an SC64 Link by its code, through the relay the Link opened it on
+// (wss://host): console against console. The console is then a player like an emulator: the
+// room's owner sets the pace and fixes everyone's buttons.
+void netplay_join_code(const String &relay, const String &code, const String &name, const String &md5, const String &path, int ahead);
+String netplay_menu();                          // for the menu's screen, see netplay.cpp
 void netplay_start();                           // host only: everybody is in, start the game here and on the emulators
 void netplay_stop();
 // {"state":"off|opening|room|starting|playing|error","host","progress","server","room","players":[names],

@@ -1,0 +1,6 @@
+{
+  "about": "Games that have been played online with the SC64 Link and stayed in step, by the MD5 of the ROM. The Link asks for this list when a room is opened.",
+  "games": [
+    { "name": "Mario Kart 64 (USA)", "md5": "3A67D9986F54EB282924FCA4CD5F6DFF" }
+  ]
+}

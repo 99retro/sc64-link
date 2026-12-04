@@ -98,6 +98,12 @@ static bool registered[4], have_settings;
 static uint8_t settings[24];
 static sockaddr_in address[4];
 static bool has_address[4];
+// Another console in the room (it came in as "sc64-link") cannot run faster to catch up, as an
+// emulator does: this console's game does not get further ahead of it than CONSOLE_LEAD
+// controller reads. It says how far its game is with its buttons.
+static const uint32_t CONSOLE_LEAD = 12;
+static bool console_player[4];
+static uint32_t progress[4];
 
 // The game: buttons by read, as they travel (the emulators' own word).
 // (the big tables live in PSRAM: internal RAM is what TLS and the achievements run on)
@@ -249,6 +255,7 @@ static void close_room(const char *why) {
     room_open = running = false;
     owner = -1;
     for (String &p : players) p = "";
+    memset(console_player, 0, sizeof console_player);
     for (Lobby &c : lobby) c.name = "";
 }
 
@@ -294,6 +301,7 @@ static void on_message(int index, const String &text) {
             if (p == name || !name.length()) return reply(c, "join_room", 4, "", "Player name already in use");
         }
         players[free_seat] = c.name = name;
+        console_player[free_seat] = field(text, "emulator") == "sc64-link";
         reply(c, "join_room", 0, ",\"player_name\":" + json(name) + ",\"room\":" + room_json());
         tell_players();
     } else if (type == "request_players") {
@@ -379,8 +387,11 @@ static void lobby_gone(int index) {
         if (index == owner) {
             close_room("its owner left");
         } else {
-            for (String &p : players) {
-                if (p == c.name) p = "";
+            for (int p = 0; p < 4; p++) {
+                if (players[p] == c.name) {
+                    players[p] = "";
+                    console_player[p] = false;
+                }
             }
             tell_players();
         }
@@ -578,8 +589,9 @@ static void send_inputs(uint8_t player, uint32_t from, const sockaddr_in &to, ui
 
 static void datagram(const uint8_t *in, int n, const sockaddr_in &from) {
     uint8_t p = in[1] & 3;
-    if (in[0] == 0 && n >= 11) {                            // what a player holds now
+    if (in[0] == 0 && n >= 11) {                            // what a player holds now (and, from a console, how far its game is)
         pending[p] = be32(in + 6);
+        progress[p] = be32(in + 2);
         address[p] = from;
         has_address[p] = true;
     } else if (in[0] == 2 && n >= 12) {                     // the buttons of a player from a read on
@@ -948,7 +960,7 @@ static void relay_turn() {
             if (what == "turn" && field(words, "username").length()) turn_start(field(words, "server"), field(words, "username"), field(words, "credential"));
         }
     }
-    turn_turn();
+    if (relay_code.length()) turn_turn();                  // (with no room of its own, the TURN client may be the joining side's)
     static uint32_t stamped[3];
     for (uint8_t seat = 0; seat < 3; seat++) {
         // The console's clock, behind the buttons it stamps: reads done, and when. A player far
@@ -980,6 +992,7 @@ static void begin_game() {
     have_settings = false;
     memset(fixed, 0, sizeof fixed);
     memset(pending, 0, sizeof pending);
+    memset(progress, 0, sizeof progress);
     memset(registered, 0, sizeof registered);
     memset(has_address, 0, sizeof has_address);
     for (Save &s : saves) s.have = false;
@@ -1096,16 +1109,21 @@ static void console_step() {
         }
     }
     if (news || slots <= reads + ahead) {
-        uint32_t upto = reads + ahead + 1, n = min(upto - slots, (uint32_t)64);
-        bool waiting = pad_on() && reads >= slots;
-        uint32_t began = millis();
+        uint32_t upto = reads + ahead + 1;
+        for (int p = 0; p < 4; p++) {                       // not too far ahead of another console
+            if (console_player[p] && (mask >> p & 1) && !(gone >> (p + 1) & 1)) upto = min(upto, progress[p] + CONSOLE_LEAD + 1);
+        }
+        uint32_t n = upto > slots ? min(upto - slots, (uint32_t)64) : 0;
+        static uint32_t held_since;                         // the game is at a read whose buttons it does not have: since when
+        if (pad_on() && reads >= slots && !held_since) held_since = millis() | 1;
         for (uint32_t i = 0; i < n; i++) {
             for (int p = 0; p < 4; p++) run[i * 4 + p] = p == me ? 0 : __builtin_bswap32(keys[(slots + i) % WINDOW][p]);
         }
         if (n && pad_slots(slots, run, n)) slots += n;
-        if (waiting) {
+        if (held_since && slots > reads) {                  // one wait, however many turns it took
             stalls++;
-            stalled_ms += millis() - began;
+            stalled_ms += millis() - held_since;
+            held_since = 0;
         }
     }
     if (!pad_on() && millis() - since > 30000) {

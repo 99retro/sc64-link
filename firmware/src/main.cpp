@@ -550,15 +550,34 @@ static bool try_wifi(const char *ssid, const char *pass) {
 
 // Online play asked for on the TV (the menu's "Play online" on a game): the menu names the
 // ROM, the loop() reads it for its MD5 (through the menu, so not from here) and opens the room.
-static char online_path[280];
-static volatile bool online_asked, online_reading, online_failed, online_dropped;
+// With a code it is someone else's room, on another console's Link: this one joins it.
+static char online_path[280], online_code[8];
+static volatile bool online_asked, online_reading, online_failed, online_dropped, online_guest;
+static volatile int online_known = -1;          // is the game known to work online: -1 not looked up yet
 
-// "state|progress|code|player 1|...|player 4": 1 reading the game, 5 failed, else the room's.
+// Games that have been played online and stayed in step, by the MD5 of the ROM. The list on
+// the project's page is asked first, so that a game can be added without new firmware.
+static bool known_online(const String &md5) {
+    static const char *const BUILT_IN[] = {"3A67D9986F54EB282924FCA4CD5F6DFF"};     // Mario Kart 64 (USA)
+    String list;
+    if (page_text("https://99retro.github.io/sc64-link/online-games.json", list)) {
+        list.toUpperCase();
+        return list.indexOf(md5) >= 0;
+    }
+    for (const char *known : BUILT_IN) {
+        if (md5 == known) return true;
+    }
+    return false;
+}
+
+// "state|progress|code|player 1|...|player 4|known": 1 reading the game, 5 failed, else the
+// room's (2 opening or entering, 3 open, 4 playing); known 1 when the game is known to work.
 static String menu_online_status() {
-    if (online_asked || online_reading) return "1|" + String(online_reading ? netplay_md5_progress() : 0) + "|||||";
-    if (online_failed) return "5|0|||||";
-    String room = server_menu();
-    return room.substring(0, 1) + "|0" + room.substring(1);
+    String known = "|" + String(online_known);
+    if (online_asked || online_reading) return "1|" + String(online_reading ? netplay_md5_progress() : 0) + "|||||" + known;
+    if (online_failed) return "5|0|||||" + known;
+    String room = online_guest ? netplay_menu() : server_menu();
+    return room.substring(0, 1) + "|0" + room.substring(1) + known;
 }
 
 // Act on a text request from the menu; false when the text is not addressed to the Link.
@@ -576,15 +595,31 @@ static bool handle_menu_text(char *text) {
         tell_menu(try_wifi(text + 10, pass) ? "link-wifi-result 1" : "link-wifi-result 0");
     } else if (!strncmp(text, "link-online", 11)) {         // the room, from the menu's screen
         const char *request = text + 11;
+        char *game;
         if (*request == '\t') {
             strlcpy(online_path, request + 1, sizeof online_path);
-            online_failed = online_dropped = false;
+            online_code[0] = 0;
+            online_failed = online_dropped = online_guest = false;
+            online_known = -1;
             online_asked = true;
             logf("netplay: a room asked for on the TV, %s", online_path);
+        } else if (!strncmp(request, "-join\t", 6) && (game = strchr(text + 17, '\t'))) {   // link-online-join <code> <path>
+            *game++ = 0;
+            strlcpy(online_code, text + 17, sizeof online_code);
+            strlcpy(online_path, game, sizeof online_path);
+            online_failed = online_dropped = false;
+            online_guest = true;
+            online_known = -1;
+            online_asked = true;
+            logf("netplay: joining room %s from the TV, %s", online_code, online_path);
+        } else if (!strcmp(request, "-start")) {            // the console's own room: everybody is in
+            server_start();
         } else if (!strcmp(request, "-stop")) {
             online_dropped = true;                          // (a read in progress ends in nothing)
             online_asked = online_failed = false;
-            server_stop();
+            if (online_guest) netplay_stop();
+            else server_stop();
+            online_guest = false;
         } else if (strcmp(request, "?")) {
             return false;
         }
@@ -1697,9 +1732,15 @@ void setup() {
         send_json(server_json());
     }));
     // GET: the state. POST do=host|join&server=&room=&md5=&path= [&name= &port= &ahead=] | start | stop (see netplay.h)
+    //                  do=join&code=<room code>&path= [&md5= &name= &relay= &ahead=]: a room on another console's Link
     web.on("/api/netplay", guarded([] {
         String what = web.arg("do");
-        if (what == "host" || what == "join") {
+        if (what == "join" && web.hasArg("code")) {         // another console's room, by its code (relay: default the project's)
+            server_stop();
+            netplay_join_code(web.hasArg("relay") ? web.arg("relay") : String(RELAY), web.arg("code"),
+                              web.arg("name").length() ? web.arg("name") : String("console-2"), web.arg("md5"), web.arg("path"),
+                              web.hasArg("ahead") ? web.arg("ahead").toInt() : 2);
+        } else if (what == "host" || what == "join") {
             (what == "host" ? netplay_host : netplay_join)(
                 web.arg("server"), web.hasArg("port") ? web.arg("port").toInt() : 45000, web.arg("room"),
                 web.arg("name").length() ? web.arg("name") : String("console"), web.arg("md5"), web.arg("path"),
@@ -1770,9 +1811,16 @@ void loop() {
         String path = online_path, md5;
         bool ok = netplay_rom_md5(path, md5);
         online_reading = false;
+        if (ok) online_known = known_online(md5);
         if (online_dropped || online_asked) {
             // closed, or asked again, while reading
+        } else if (ok && online_guest) {                    // into someone else's room, as a player with a name of its own
+            char name[16];
+            snprintf(name, sizeof name, "console-%02X", (unsigned)(ESP.getEfuseMac() >> 40) & 0xFF);
+            server_stop();
+            netplay_join_code(RELAY, online_code, name, md5, path, 2);
         } else if (ok) {
+            netplay_stop();
             server_arm(path, md5, "", 2, RELAY);
         } else {
             online_failed = true;

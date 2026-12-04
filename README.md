@@ -30,10 +30,14 @@ Project page: <https://99retro.github.io/sc64-link/>
   password on an on-screen keyboard; a network is only saved once the Link has joined it.
   "R: RetroAchievements" shows the account, turns achievements on or off, logs in or out
   with the same keyboard and lists the last game's achievements.
-- **Online play** (experimental): the real console as player 1 against players on emulators
-  that speak mupen64plus netplay (RMG). Pick a game in the web interface, "Play online",
-  and pass on the room code; the other player runs `sc64-link-join` with it. Tried with
-  Mario Kart 64 only: [docs/online-play.md](docs/online-play.md).
+- **Online play** (experimental): the real console against players on emulators that speak
+  mupen64plus netplay (RMG), or against another console with a Link. On the TV, a game's
+  options have "Play online": open a room and pass on its code, or enter the code of a room
+  on another console. The web interface opens rooms too. A player on an emulator runs
+  `sc64-link-join` with the code. Tried with Mario Kart 64 only, and never between two
+  real consoles: [docs/online-play.md](docs/online-play.md).
+- **Its own firmware, updated from the project's page**: Setup, "Link firmware", looks for a
+  newer version and installs it over Wi-Fi when asked.
 - **RetroAchievements** (softcore): games started with the menu's agent
   (`ra_mirror_enabled=1` in `sd:/menu/config.ini`, a switch in the web interface) are
   identified by ROM hash and their achievements evaluated on the Link with rcheevos;

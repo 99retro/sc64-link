@@ -120,8 +120,7 @@ The experiment above, made into something to use. Experimental, tried with one g
 |---|---|---|
 | Console and emulator | the same network | works: the emulator finds the Link by itself |
 | Console and emulator | over the internet | works, with a room code and sc64-link-join; not yet tried between two homes |
-| Two consoles | the same network | written, through the HTTP API only, never run with two consoles: [Two consoles](#two-consoles) |
-| Two consoles | over the internet | not yet: a second console cannot enter a room by its code |
+| Two consoles | the same network or the internet | by the room's code, typed on the second console's TV; never run with two real consoles: [Two consoles](#two-consoles) |
 
 What everyone needs:
 
@@ -138,8 +137,11 @@ mupen64plus server protocol (lobby, TCP and UDP) and lets the console set the pa
 far away reach it through a relay (`relay/worker.js`, a Cloudflare Worker): the Link and the
 players all connect out to it, so nobody opens a port on a router.
 
-**On the console's side**, in the Link's web page: Games, pick the game, **Play online**.
-The Link reads the game from the SD card, opens a room and shows a six-character room code.
+**On the console's side**, on the TV: a game's options (R on the game's screen), **Play online
+(SC64 Link)**, then A to open a room. Or in the Link's web page: Games, pick the game, **Play
+online**. The Link reads the game from the SD card, opens a room and shows a six-character
+room code. The TV's screen also says whether the game is known to work online (a list on
+the project's page, `docs/online-games.json`, by the MD5 of the ROM).
 
 **On the other player's side**, with an emulator that does mupen64plus netplay (RMG):
 
@@ -198,25 +200,43 @@ delay; between two homes it depends on both routers and has not been tried.
 
 ## Two consoles
 
-Written, never run: there is one console here. Each console has its own Link. No button in
-the web interface yet, and only on one network: the second Link reaches the first by its
-address, not by a room code.
+Each console has its own Link. The first opens a room as above. On the second console's TV:
+the same game's options, Play online, **R: Enter with a code**, the code on the on-screen
+keyboard, Start. When both are in the room the first console's owner presses A and the game
+starts on both. (By HTTP: `POST /api/netplay` with `do=join`, `code=` and `path=` on the
+second Link, `POST /api/online` with `do=start` on the first.)
 
-1. On the first console's Link, open the room as usual (Games, the game, Play online, or
-   `POST /api/online` with `do=arm` and `path=<ROM on its SD card>`).
-2. The second console's Link joins it. The same ROM has to be on its SD card, and it needs a
-   player name of its own:
+How it is built:
 
-       curl -X POST http://<second Link>/api/netplay -d do=join -d server=<first Link's address> \
-            -d "room=SC64 Link" -d name=console2 -d "path=<ROM on its SD card>"
+- The second Link is a player of the first one's server, through the same relay room and the
+  same shorter ways (TURN, straight) as sc64-link-join (`firmware/src/netplay.cpp`).
+- The joining console is a follower: its own buttons, too, are what the room's owner fixed
+  for each read, told to the owner as "what my pad holds now". The owner's console is ahead
+  of it and has already played those reads.
+- A console cannot run faster to catch up. So the owner's console does not get further ahead
+  of a joining console than twelve controller reads (it waits for it), and both start their
+  game at once when the room begins.
+- The joining console starts from the owner's save, written to its cartridge's EEPROM for
+  the session. Its own save file for that game can be replaced by what the game saves
+  meanwhile; the Link keeps its earlier copy (and the Drive's versions, when connected).
 
-3. The first Link starts the game for everyone in the room:
+What has been seen, with one console and Mario Kart 64:
 
-       curl -X POST http://<first Link>/api/online -d do=start
+- The console as the joining side, the code typed on its TV, in a room whose owner was a
+  mupen64plus core behind the relay: in step for 2339 and 1445 controller reads with no
+  wait, every datagram by the straight way. Compared in memory with the owner 407 and 246
+  times while karts were moving: 94 % and 98 % of the kart blocks matched; the rest matched
+  neither that read nor its neighbours, which is what a snapshot taken while the game is
+  writing a block looks like, and identical samples kept coming to the end of each run.
+- The console as the owner, its room opened and started from the TV, with a mupen64plus
+  core entering it the way a second Link does (it says it is a console): 1820 reads in
+  step. The owner's game was held at its first reads for about three seconds until the
+  other side had started, as it is meant to.
 
-The first console sets the pace and the second waits for each read's buttons, as an
-emulator does. Whether two consoles keep in step that way is exactly what has not been
-seen: an emulator can run faster to catch up, a console cannot.
+What has not: two real consoles in one room. Whether they keep in step, and how the
+waiting feels, is not known. If one console takes about four seconds longer than the other
+to reach its first controller read, the games part ways (that is how long a game waits at a
+read); games other than Mario Kart 64; a joining console over TURN.
 
 Not tried yet: a real RMG window, two consoles in one room (only one console here), other
 games, three and four players, a player who leaves in the middle.

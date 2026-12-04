@@ -364,7 +364,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <li class="row"><b data-i="t074">Status light</b><span class="v" data-i="t075">[can be turned off]</span>
       <small data-i="t076">The board's LED: white in the menu, green during a game, gold for an achievement, red with no cartridge.</small></li>
     <li class="row"><b data-i="t077">Firmware updates</b><span class="v" data-i="t078">[over Wi-Fi]</span>
-      <small data-i="t079">The Link's own firmware updates over Wi-Fi.</small></li>
+      <small data-i="t079">A button in the web interface looks for a newer firmware and installs it over Wi-Fi. Only when you ask.</small></li>
   </ul>
   <h3 class="ol" data-i="t080">A case to print</h3>
   <div class="pad">
@@ -388,8 +388,8 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
       <small data-i="t154">You play on the console, on the TV, with its own controller, and it answers at once. Your friend's controller comes over the network, so from far away it can answer a little late.</small></li>
     <li class="row"><b data-i="t155">Your save</b><span class="v" data-i="t156">[left as it is]</span>
       <small data-i="t157">Everyone starts from the console's save, and the one on your SD card is not changed. Achievements pause during an online game.</small></li>
-    <li class="row"><b data-i="t158">Two consoles</b><span class="v" data-i="t159">[not yet]</span>
-      <small data-i="t160">For now the other players join from an emulator. Console against console is not available yet.</small></li>
+    <li class="row"><b data-i="t158">Two consoles</b><span class="v" data-i="t159">[new]</span>
+      <small data-i="t160">Each console with its own Link: one opens a room, the other types its code on the TV. New, and still being proven.</small></li>
   </ul>
   <h3 class="ol" data-i="t161">What you need</h3>
   <ul class="list">
@@ -402,16 +402,22 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   </ul>
   <h3 class="ol" data-i="t168">With someone far away</h3>
   <ol class="steps">
-    <li><b data-i="t169">Open a room.</b><small data-i="t170">In the Link's web interface: Games, the game, Play online. A room code appears; the first time with a game it takes about half a minute.</small></li>
+    <li><b data-i="t169">Open a room.</b><small data-i="t170">On the TV: the game's options, Play online, then A. Or in the Link's web interface: Games, the game, Play online. A room code appears; the first time with a game it takes about half a minute.</small></li>
     <li><b data-i="t171">Pass the code on.</b><small data-i="t172">Your friend downloads <code>sc64-link-join</code> from the <a href="https://github.com/99retro/sc64-link/releases/latest">releases</a> and runs it with the code:</small>
       <pre><code>sc64-link-join ABC123</code></pre></li>
     <li><b data-i="t173">Join from the emulator.</b><small data-i="t174">In RMG's netplay window, your friend picks the server <code>SC64 Link ABC123</code>, creates a room with the same game and starts it.</small></li>
-    <li><b data-i="t175">Play.</b><small data-i="t176">The console starts the game by itself. To end, close the room in the Link's web interface.</small></li>
+    <li><b data-i="t175">Play.</b><small data-i="t176">The console starts the game by itself. To end, close the room: B on the TV's room screen, or in the Link's web interface.</small></li>
   </ol>
   <h3 class="ol" data-i="t177">At home</h3>
   <ol class="steps">
-    <li><b data-i="t178">Open a room.</b><small data-i="t179">The same way: Games, the game, Play online. No code is needed.</small></li>
+    <li><b data-i="t178">Open a room.</b><small data-i="t179">The same way, on the TV or in the web interface. No code is needed.</small></li>
     <li><b data-i="t180">Join from the emulator.</b><small data-i="t181">RMG's netplay window shows the server <code>SC64 Link</code> by itself. Your friend picks it, creates a room with the same game and starts it.</small></li>
+  </ol>
+  <h3 class="ol" data-i="t197">Console against console</h3>
+  <ol class="steps">
+    <li><b data-i="t198">Open a room.</b><small data-i="t199">On the first console's TV: the game's options, Play online, then A. Pass on the code that appears.</small></li>
+    <li><b data-i="t200">Enter the code.</b><small data-i="t201">On the second console's TV: the same game's options, Play online, then R. Type the code and press Start.</small></li>
+    <li><b data-i="t202">Start.</b><small data-i="t203">When both are in the room, the first console presses A. The game starts on both.</small></li>
   </ol>
   <p class="flag mid end" data-i="t182">Online play is new and experimental: so far it is known to work with Mario Kart 64. More in <a href="https://github.com/99retro/sc64-link/blob/main/docs/online-play.md">the documentation</a>.</p>
 </section>
@@ -456,7 +462,7 @@ pio run -t upload</code></pre></li>
     <li class="row"><b data-i="t115">Wi-Fi</b><span class="v" data-i="t116">[2.4 GHz only]</span></li>
     <li class="row"><b data-i="t117">Expansion Pak</b><span class="v" data-i="t118">[hardware one cannot be emulated]</span></li>
     <li class="row"><b data-i="t119">Online multiplayer</b><span class="v" data-i="t120">[experimental]</span>
-      <small data-i="t142">The real console against friends on an emulator. Known to work with Mario Kart 64 so far; console against console is not available yet.</small></li>
+      <small data-i="t142">The real console against friends on an emulator or on another console. Known to work with Mario Kart 64 so far; console against console is new and still being proven.</small></li>
   </ul>
 </section>
 
