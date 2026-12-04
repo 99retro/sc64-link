@@ -8,10 +8,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title data-i="t001">SC64 Link: Wi-Fi and RetroAchievements for the SummerCart64</title>
-<meta name="description" content="SC64 Link is an ESP32-S3 board on the USB port of a SummerCart64. It puts the Nintendo 64 flash cartridge on Wi-Fi: RetroAchievements on real hardware, a web interface, save copies and a network bridge.">
+<title data-i="t001">SC64 Link: Wi-Fi, online play and RetroAchievements for the SummerCart64</title>
+<meta name="description" content="SC64 Link is an ESP32-S3 board on the USB port of a SummerCart64. It puts the Nintendo 64 flash cartridge on Wi-Fi: RetroAchievements on real hardware, online play against another console or an emulator, a web interface, save copies in your Google Drive and a network bridge.">
 <meta property="og:title" content="SC64 Link">
-<meta property="og:description" content="An ESP32-S3 on the USB port of a SummerCart64: RetroAchievements on a real Nintendo 64, and the cartridge reachable from a phone.">
+<meta property="og:description" content="An ESP32-S3 on the USB port of a SummerCart64: RetroAchievements and online play on a real Nintendo 64, and the cartridge reachable from a phone.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://99retro.github.io/sc64-link/img/web-home-desktop.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -248,7 +248,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   <section class="tv" aria-labelledby="headline">
     <div class="pic">
       <h1 class="ol" id="headline" data-i="t009">An achievement box rises over the game, on a real Nintendo 64.</h1>
-      <p class="lede" data-i="t010">SC64 Link is a small ESP32-S3 board on the USB port of a SummerCart64, the open-source Nintendo 64 flash cartridge. It puts the cartridge on your Wi-Fi, checks RetroAchievements while you play on the console, and lets you manage games, saves and settings from a phone.</p>
+      <p class="lede" data-i="t010">SC64 Link is a small ESP32-S3 board on the USB port of a SummerCart64, the open-source Nintendo 64 flash cartridge. It puts the cartridge on your Wi-Fi, checks RetroAchievements while you play on the console, and lets you manage games, saves and settings from a phone. It also plays online: your console against friends on another console or on an emulator, by a room code.</p>
       <div class="osd first" id="osd">
         <img data-i-alt="a01" data-l10n src="img/tv-unlock-box.png" width="720" height="96" alt="The unlock box as drawn on the TV: a badge, the headline ACHIEVEMENT UNLOCKED, the achievement's name and its description.">
       </div>
@@ -461,8 +461,6 @@ pio run -t upload</code></pre></li>
       <small data-i="t114">The Link needs its fork of N64FlashcartMenu on the cartridge.</small></li>
     <li class="row"><b data-i="t115">Wi-Fi</b><span class="v" data-i="t116">[2.4 GHz only]</span></li>
     <li class="row"><b data-i="t117">Expansion Pak</b><span class="v" data-i="t118">[hardware one cannot be emulated]</span></li>
-    <li class="row"><b data-i="t119">Online multiplayer</b><span class="v" data-i="t120">[experimental]</span>
-      <small data-i="t142">The real console against friends on an emulator or on another console. Known to work with Mario Kart 64 so far; console against console is new and still being proven.</small></li>
   </ul>
 </section>
 

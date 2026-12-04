@@ -1,9 +1,14 @@
-# Online play from a real Nintendo 64: what would it take
+# Online play with a real Nintendo 64
 
-Asked while building the Link: "can I play Mario Kart 64 online, me on the real console,
-the others on emulators?" Not with what exists. Here is why, what does exist, and what the
-Link could grow into, so nobody has to rediscover it. The third idea below was built in the
-end and works for one game so far: see [Playing online with the Link](#playing-online-with-the-link).
+The SC64 Link plays online: the real console against players on emulators, or against
+another console with a Link, by a room code. How to use it and what has been seen working
+is in [Playing online with the Link](#playing-online-with-the-link) and
+[Two consoles](#two-consoles); the project's page has the short version.
+
+The rest of this page is how it came to be: why emulator netplay does not fit a console as
+it is, what else exists, the ideas that were weighed and the experiment that became the
+feature. It was first written when the answer to "can I play Mario Kart 64 online from the
+real console?" was still no.
 
 ## How emulator netplay works
 

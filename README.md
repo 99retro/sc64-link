@@ -1,8 +1,9 @@
 # SC64 Link
 
 An ESP32-S3 on the SummerCart64's USB port that puts the cart on Wi-Fi, in the spirit of
-[sd2snes+ Link](https://sd2snes.ludufre.com/link/). The ESP is the cart's USB host, so no PC
-has to stay attached.
+[sd2snes+ Link](https://sd2snes.ludufre.com/link/): RetroAchievements on the real console,
+online play against another console or an emulator, saves kept in your Google Drive, the
+cartridge managed from a phone. The ESP is the cart's USB host, so no PC has to stay attached.
 
 ```
 N64 <-> SummerCart64 <-USB-> ESP32-S3 <-Wi-Fi-> LAN (browser, MQTT, sc64deployer)
