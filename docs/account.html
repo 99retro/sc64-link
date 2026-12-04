@@ -101,8 +101,9 @@ texts.then(function(){
     google.accounts.oauth2.initTokenClient({client_id:CLIENT,scope:"https://www.googleapis.com/auth/drive.file",
       callback:function(answer){if(answer.access_token){token=answer.access_token;show()}else fail()},error_callback:function(e){if(e.type!=="popup_closed")fail()}}).requestAccessToken();
   };
+  // Signing out forgets the token here. It is not revoked at Google: that takes the
+  // permission back from the whole application, and the Link would lose its Drive with it.
   $("out").onclick=function(){
-    if(window.google&&token)google.accounts.oauth2.revoke(token);
     token="";$("mine").hidden=true;$("in").hidden=false;$("out").hidden=true;
   };
 });
