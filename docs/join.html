@@ -1,43 +1,69 @@
 <!doctype html>
+<!-- One of the SC64 Link project's small pages. It wears the main page's look (index.html):
+     the framed screen, the tabs, the list rows and the action bar; see page.css and page.js. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="robots" content="noindex">
 <title>SC64 Link: you are invited to play</title>
 <meta name="description" content="An invitation to an online game on a real Nintendo 64, by room code.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="page.css">
-<style>
-#code{font-size:2.6rem;font-weight:700;letter-spacing:.18em;margin:2px 0 0}
-</style>
 <script src="page.js"></script>
+<meta name="robots" content="noindex">
 </head>
 <body data-title="t204">
+<div class="screen" id="top">
+
+<header class="top">
+  <a href="./" aria-label="SC64 Link"><img src="icon.svg" width="60" height="60" alt=""></a>
+  <div class="who ol"><b data-i="t002">SC64 Link</b><span data-i="t003">Wi-Fi for the SummerCart64</span></div>
+  <select class="tool" id="lang" aria-label="Language" translate="no" hidden></select>
+  <button class="tool" id="theme" type="button" hidden></button>
+</header>
+
+<nav class="tabs ol" aria-label="Sections">
+  <a href="./#tv" data-i="t004">TV</a>
+  <a href="./#web" data-i="t005">Web</a>
+  <a href="./#more" data-i="t006">More</a>
+  <a href="./#online" data-i="t143">Online</a>
+  <a href="./#build" data-i="t007">Build</a>
+  <a href="./#limits" data-i="t008">Limits</a>
+</nav>
+
 <main>
-<nav><a href="./">SC64 Link</a></nav>
-<h1 data-i="t204">You are invited to play</h1>
-<div id="has" hidden>
-  <small data-i="t205">Room code</small>
-  <p id="code" class="mono"></p>
-</div>
-<p id="none" class="mute" data-i="t206" hidden>This link has no room code. Ask your friend to send it again.</p>
 
-<h2 data-i="t207">With a Nintendo 64 and an SC64 Link</h2>
-<p data-i="t208">On the TV: the same game's options, Play online, then R. Type the code and press Start.</p>
+<section class="panel">
+  <h2 class="ol" data-i="t204">You are invited to play</h2>
+  <div class="pad" id="has" hidden>
+    <span class="label" data-i="t205">Room code</span>
+    <p class="code ol" id="code"></p>
+  </div>
+  <p class="flag" id="none" data-i="t206" hidden>This link has no room code. Ask your friend to send it again.</p>
+  <h3 class="ol" data-i="t207">With a Nintendo 64 and an SC64 Link</h3>
+  <div class="pad"><p data-i="t208">On the TV: the same game's options, Play online, then R. Type the code and press Start.</p></div>
+  <h3 class="ol" data-i="t209">On a computer</h3>
+  <div class="pad">
+    <p data-i="t210">Download the helper for your system and run it with the code. Then, in <a href="https://github.com/Rosalie241/RMG">RMG</a>'s netplay window, pick the server <code>SC64 Link</code>, create a room with the same game and start it.</p>
+    <pre><code id="run">sc64-link-join ABC123</code></pre>
+  </div>
+  <ul class="list rule">
+    <li class="row"><b>Windows</b><span class="v"><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-windows-amd64.exe">x64</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-windows-arm64.exe">ARM</a></span></li>
+    <li class="row"><b>macOS</b><span class="v"><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-macos-arm64">Apple Silicon</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-macos-amd64">Intel</a></span></li>
+    <li class="row"><b>Linux</b><span class="v"><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-linux-amd64">x64</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-linux-arm64">ARM</a></span></li>
+  </ul>
+  <p class="flag mid end" data-i="t211">Both sides need the same game file. The project does not provide games.</p>
+</section>
 
-<h2 data-i="t209">On a computer</h2>
-<p data-i="t210">Download the helper for your system and run it with the code. Then, in <a href="https://github.com/Rosalie241/RMG">RMG</a>'s netplay window, pick the server <code>SC64 Link</code>, create a room with the same game and start it.</p>
-<ul class="rows">
-  <li><b>Windows</b><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-windows-amd64.exe">x64</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-windows-arm64.exe">ARM</a></li>
-  <li><b>macOS</b><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-macos-arm64">Apple Silicon</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-macos-amd64">Intel</a></li>
-  <li><b>Linux</b><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-linux-amd64">x64</a><a href="https://github.com/99retro/sc64-link/releases/latest/download/sc64-link-join-linux-arm64">ARM</a></li>
-</ul>
-<pre><code id="run">sc64-link-join ABC123</code></pre>
-<p class="mute" data-i="t211">Both sides need the same game file. The project does not provide games.</p>
-<p><a href="./" data-i="t212">What is the SC64 Link?</a></p>
 </main>
+
+<nav class="bar" aria-label="Actions">
+  <a class="btn ol" href="./"><i class="a" aria-hidden="true">A</i><span data-i="t212">What is the SC64 Link?</span></a>
+  <a class="btn ol" href="https://github.com/99retro/sc64-link" data-i="t137"><i class="c" aria-hidden="true">C</i>GitHub</a>
+</nav>
+
+</div>
 <script>
 // The room's code is what follows the # (the QR code on the TV carries it): six letters and digits.
 var code=(location.hash.slice(1).toUpperCase().match(/^[A-Z0-9]{6}$/)||[""])[0];

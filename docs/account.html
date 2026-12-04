@@ -1,8 +1,10 @@
 <!doctype html>
+<!-- One of the SC64 Link project's small pages. It wears the main page's look (index.html):
+     the framed screen, the tabs, the list rows and the action bar; see page.css and page.js. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>SC64 Link: my Link</title>
 <meta name="description" content="Your SC64 Link devices and the save copies in your own Google Drive.">
@@ -12,25 +14,53 @@
 <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
 <body data-title="t213">
+<div class="screen" id="top">
+
+<header class="top">
+  <a href="./" aria-label="SC64 Link"><img src="icon.svg" width="60" height="60" alt=""></a>
+  <div class="who ol"><b data-i="t002">SC64 Link</b><span data-i="t003">Wi-Fi for the SummerCart64</span></div>
+  <select class="tool" id="lang" aria-label="Language" translate="no" hidden></select>
+  <button class="tool" id="theme" type="button" hidden></button>
+</header>
+
+<nav class="tabs ol" aria-label="Sections">
+  <a href="./#tv" data-i="t004">TV</a>
+  <a href="./#web" data-i="t005">Web</a>
+  <a href="./#more" data-i="t006">More</a>
+  <a href="./#online" data-i="t143">Online</a>
+  <a href="./#build" data-i="t007">Build</a>
+  <a href="./#limits" data-i="t008">Limits</a>
+</nav>
+
 <main>
-<nav><a href="./">SC64 Link</a></nav>
-<h1 data-i="t213">My Link</h1>
-<p data-i="t214">Sign in with the Google account your Link is connected to, and see your devices and the save copies kept in your own Drive.</p>
-<p><button id="in" data-i="t215">Sign in with Google</button> <button id="out" class="quiet" data-i="t216" hidden>Sign out</button></p>
-<p id="problem" class="mute" data-i="t228" hidden>Google did not answer. Try again.</p>
 
-<div id="mine" hidden>
-<h2 data-i="t217">Devices</h2>
-<ul class="rows" id="devices"></ul>
-<p id="no-devices" class="mute" data-i="t218" hidden>No Link here yet. To link one to this account: on the TV, open the Link's screen, press Start and scan the code. Or use the Saves tab of its web interface.</p>
+<section class="panel">
+  <h2 class="ol" data-i="t213">My Link</h2>
+  <p class="flag" data-i="t214">Sign in with the Google account your Link is connected to, and see your devices and the save copies kept in your own Drive.</p>
+  <div class="pad">
+    <button class="btn" id="in" type="button"><i class="a" aria-hidden="true">A</i><span data-i="t215">Sign in with Google</span></button>
+    <button class="btn" id="out" type="button" hidden><i class="b" aria-hidden="true">B</i><span data-i="t216">Sign out</span></button>
+    <p id="problem" data-i="t228" hidden>Google did not answer. Try again.</p>
+  </div>
+  <div id="mine" hidden>
+    <h3 class="ol" data-i="t217">Devices</h3>
+    <ul class="list" id="devices"></ul>
+    <div class="pad" id="no-devices" hidden><p data-i="t218">No Link here yet. To link one to this account: on the TV, open the Link's screen, press Start and scan the code. Or use the Saves tab of its web interface.</p></div>
+    <h3 class="ol" data-i="t223">Save copies</h3>
+    <ul class="list" id="saves"></ul>
+    <div class="pad" id="no-saves" hidden><p data-i="t224">No copies yet. They appear after you play a game that saves.</p></div>
+  </div>
+  <p class="flag mid end" data-i="t227">This page talks to Google from your browser only; the project keeps nothing. <a href="privacy.html">Privacy</a></p>
+</section>
 
-<h2 data-i="t223">Save copies</h2>
-<ul class="rows" id="saves"></ul>
-<p id="no-saves" class="mute" data-i="t224" hidden>No copies yet. They appear after you play a game that saves.</p>
-</div>
-
-<p class="mute" style="margin-top:40px"><small data-i="t227">This page talks to Google from your browser only; the project keeps nothing. <a href="privacy.html">Privacy</a></small></p>
 </main>
+
+<nav class="bar" aria-label="Actions">
+  <a class="btn ol" href="./"><i class="a" aria-hidden="true">A</i><span data-i="t212">What is the SC64 Link?</span></a>
+  <a class="btn ol" href="privacy.html"><i class="c" aria-hidden="true">C</i><span data-i="t192">Privacy</span></a>
+</nav>
+
+</div>
 <script>
 // The owner's Links and save copies, read from their own Google Drive.
 //
@@ -49,31 +79,32 @@ function when(stamp){return new Date(stamp).toLocaleString(LANGUAGE,{dateStyle:"
 function save(blob,name){var a=make("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},10000)}
 function fail(){$("problem").hidden=false}
 
+function act(words,parent){var b=make("button",words,parent);b.className="act";b.type="button";return b}
 function device(d,list){
-  var row=make("li",null,list);
+  var row=make("li",null,list);row.className="row";
   make("b",String(d.name||"SC64 Link")+" "+String(d.id||"").slice(-4),row);
-  // The address is the Link's on its home network: a link only when it reads as one.
-  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(d.address)){var a=make("a",text("t222","Open"),row);a.href="http://"+d.address+"/"}
-  var about=[text("t219","firmware %s").replace("%s",String(d.version||"?"))];
+  make("span",text("t219","firmware %s").replace("%s",String(d.version||"?")),row).className="v";
+  var about=[];
   if(d.seen)about.push(text("t220","last seen %s").replace("%s",String(d.seen)));
   if(d.game&&d.game!=="N64FlashcartMenu")about.push(text("t221","last game: %s").replace("%s",String(d.game)));
-  make("small",about.join(" · "),row);
+  var under=make("small",about.join(" · ")+" ",row);
+  // The address is the Link's on its home network: a link only when it reads as one.
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(d.address)){var a=make("a",text("t222","Open"),under);a.href="http://"+d.address+"/"}
 }
 function copy(f,list){
-  var row=make("li",null,list);
+  var row=make("li",null,list);row.className="row";
   make("b",f.name,row);
-  var get=make("button",text("t225","Download"),row);get.className="quiet";
-  get.onclick=function(){ask(API+"/"+f.id+"?alt=media","blob").then(function(b){save(b,f.name)}).catch(fail)};
-  var more=make("button",text("t226","Earlier versions"),row);more.className="quiet";
-  var note=make("small",when(f.modifiedTime),row);
+  make("span",when(f.modifiedTime),row).className="v";
+  var under=make("small",null,row);
+  act(text("t225","Download"),under).onclick=function(){ask(API+"/"+f.id+"?alt=media","blob").then(function(b){save(b,f.name)}).catch(fail)};
+  var more=act(text("t226","Earlier versions"),under);
   more.onclick=function(){
     more.disabled=true;
     ask(API+"/"+f.id+"/revisions?fields=revisions(id,modifiedTime)").then(function(r){
-      var old=(r.revisions||[]).slice(0,-1).reverse();                 // (the last one is the copy itself)
-      if(!old.length){make("small",text("t229","No earlier versions."),row);return}
+      var old=(r.revisions||[]).slice(0,-1).reverse(),lines=make("small",null,under);       // (the last one is the copy itself)
+      if(!old.length){lines.textContent=text("t229","No earlier versions.");return}
       old.forEach(function(v){
-        var line=make("small",null,row),b=make("button",when(v.modifiedTime),line);b.className="quiet";
-        b.onclick=function(){ask(API+"/"+f.id+"/revisions/"+v.id+"?alt=media","blob").then(function(blob){save(blob,f.name)}).catch(fail)};
+        act(when(v.modifiedTime),lines).onclick=function(){ask(API+"/"+f.id+"/revisions/"+v.id+"?alt=media","blob").then(function(blob){save(blob,f.name)}).catch(fail)};
       });
     }).catch(function(){more.disabled=false;fail()});
   };

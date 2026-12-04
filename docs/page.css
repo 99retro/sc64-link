@@ -1,20 +1,201 @@
-/* The small pages (join.html, account.html): the main page's colours, one column. */
-:root{color-scheme:dark light;--ink:#f6f6f1;--mute:#b9bfd0;--bg:#161a3a;--line:#f6f6f1;--link:#ffd84a;--box:rgba(10,12,22,.5)}
-@media(prefers-color-scheme:light){:root{--ink:#14162a;--mute:#454a63;--bg:#f3f1ea;--line:#14162a;--link:#383880;--box:rgba(255,255,255,.7)}}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:70ch;margin:0 auto;padding:24px 16px 64px}
-h1,h2,.mono,button{font-family:"SF Mono","Fira Mono","Roboto Mono",Menlo,Consolas,monospace;line-height:1.25}
-h1{font-size:1.5rem;margin:8px 0 4px}
-h2{font-size:1.05rem;margin:32px 0 6px;padding-top:14px;border-top:3px solid var(--line)}
-small,.mute{color:var(--mute)}
-a{color:var(--link)}
-nav{font-size:.92rem;margin-bottom:8px}
-pre{background:var(--box);padding:10px 12px;overflow-x:auto;border:2px solid var(--line)}
-ul.rows{list-style:none;padding:0;margin:0}
-ul.rows>li{padding:10px 0;border-bottom:1px solid var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
-ul.rows>li>b{flex:1 1 12ch;overflow-wrap:anywhere}
-ul.rows small{flex:1 1 100%}
-button{font-size:.95rem;font-weight:700;padding:9px 14px;background:var(--link);color:#14162a;border:2px solid var(--line);cursor:pointer}
-button.quiet,a.quiet{background:none;color:var(--link);border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
-@media(prefers-color-scheme:light){button{color:#f6f6f1}button.quiet{color:var(--link)}}
+/* The small pages (join.html, account.html, privacy.html) wear the main page's look: this is
+   index.html's own style sheet, copied whole so they cannot drift apart by taste, and a few
+   rules of their own at the end. Change index.html first, then copy it here. */
+:root{
+  --green:#3fa144;--blue:#383880;--yellow:#f1ab00;--red:#c40027;
+  --mono:"SF Mono","SFMono-Regular","Fira Mono","Roboto Mono","Cascadia Mono","DejaVu Sans Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+/* Dark is the default, and the TV in the hero stays dark in both themes: it is a TV. */
+:root,.tv{
+  color-scheme:dark;
+  --ink:#f6f6f1;--mute:#b9bfd0;--glass:rgba(10,12,22,.76);--tab:rgba(10,12,22,.6);--tabon:rgba(246,246,241,.26);--tabink:#f6f6f1;
+  --hl:rgba(246,246,241,.26);--field:rgba(0,0,0,.45);--dir:#ffd84a;--focus:#f1ab00;--flag:rgba(241,171,0,.2);
+  --base:#161a3a;--blob:.62;
+  --ol:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000,0 2px 0 #000;
+}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){
+  color-scheme:light;
+  --ink:#15172b;--mute:#565b76;--glass:rgba(255,255,255,.88);--tab:rgba(255,255,255,.6);--tabon:#15172b;--tabink:#fff;
+  --hl:rgba(56,56,128,.16);--field:#fff;--dir:#8a5c00;--focus:#383880;--flag:rgba(241,171,0,.24);
+  --base:#d9dbe6;--blob:.34;--ol:none;--ring:#15172b;
+}}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ink:#15172b;--mute:#565b76;--glass:rgba(255,255,255,.88);--tab:rgba(255,255,255,.6);--tabon:#15172b;--tabink:#fff;
+  --hl:rgba(56,56,128,.16);--field:#fff;--dir:#8a5c00;--focus:#383880;--flag:rgba(241,171,0,.24);
+  --base:#d9dbe6;--blob:.34;--ol:none;--ring:#15172b;
+}
+*{box-sizing:border-box}
+html{background:var(--base);color:var(--ink);-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;font:700 15px/1.35 var(--mono)}
 [hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+img,svg{display:block;max-width:100%;height:auto}
+a{color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--dir)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* Behind the screen: the logo's four colours out of focus, as on the device. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;opacity:var(--blob);background:
+  radial-gradient(70vmax 70vmax at -8% -12%,var(--green),transparent 62%),
+  radial-gradient(64vmax 64vmax at 108% 22%,var(--blue),transparent 62%),
+  radial-gradient(60vmax 60vmax at 22% 112%,var(--red),transparent 62%),
+  radial-gradient(56vmax 56vmax at 100% 116%,var(--yellow),transparent 62%)}
+
+.screen{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+main{display:flex;flex-direction:column;gap:inherit}
+.ol{text-shadow:var(--ol)}
+p{font:400 1rem/1.55 var(--sans);margin:0;max-width:68ch}
+p+p{margin-top:.7em}
+code,pre{font:400 .9em/1.5 var(--mono)}
+p code,small code{background:var(--field);border-radius:2px;padding:1px 5px;overflow-wrap:anywhere}
+pre{margin:8px 0 0;padding:9px 11px;background:var(--field);border:2px solid var(--ink);border-radius:3px;overflow-x:auto;font-size:13.5px}
+
+.top{display:flex;align-items:center;gap:10px;padding:2px 2px 0}
+.top svg{height:48px;width:auto;flex:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:17px}
+.who span{display:block;font-size:12px;color:var(--mute)}
+.tool{background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:7px 10px;font-size:12px;min-width:44px;min-height:36px}
+
+.tabs{display:flex;gap:4px}
+.tabs a{flex:1 1 auto;min-width:0;text-align:center;text-decoration:none;background:var(--tab);border:3px solid var(--ink);border-radius:3px;padding:8px 2px;font-size:13px}
+.tabs a:hover,.tabs a:focus-visible{background:var(--tabon);color:var(--tabink)}
+
+/* The hero is a TV: the headline is on the picture, and the unlock box rises over it. */
+.hero{display:grid;gap:8px}
+.tv{color:var(--ink);border:3px solid var(--ink);border-radius:3px;background:#0c0e1a;display:flex;flex-direction:column;min-width:0;box-shadow:0 0 0 3px var(--ring,transparent)}
+.pic{flex:1;display:flex;flex-direction:column;gap:14px;padding:18px 14px 0;overflow:hidden;background:
+  linear-gradient(rgba(6,7,18,.6),rgba(6,7,18,.6)),
+  radial-gradient(circle at 6% 0%,#3fa144,transparent 56%),
+  radial-gradient(circle at 100% 12%,#4c4cb4,transparent 56%),
+  radial-gradient(circle at 0% 100%,#c40027,transparent 54%),
+  radial-gradient(circle at 100% 100%,#f1ab00,transparent 50%),#161a3a}
+h1{margin:0;font-size:clamp(1.6rem,1.05rem + 2.7vw,2.6rem);line-height:1.14;text-wrap:balance}
+.lede{font-size:1.04rem;max-width:60ch;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.osd{margin-top:auto;padding:10px 0 12px}
+.osd img{width:100%;max-width:720px;margin:0 auto;animation:rise .5s steps(10,end) both}
+/* Pixel art: hard edges wherever the box is shown at its own size or larger, smooth where a
+   low-density screen has to shrink it. */
+@media(min-resolution:2dppx),(min-width:1270px){.osd img{image-rendering:pixelated}}
+.osd.first img{animation-delay:.9s}
+@keyframes rise{from{transform:translateY(calc(100% + 14px))}to{transform:none}}
+.strip{border-top:3px solid var(--ink);padding:9px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.strip p{flex:1 1 240px;font-size:.84rem;line-height:1.45;color:var(--mute)}
+.phone{margin:0 auto;width:min(300px,82%)}
+.phone img,.shots img,.wide img,.pair img{border:3px solid var(--ink);border-radius:3px;background:var(--field);width:100%}
+figure{margin:0}
+figcaption{margin-top:6px;font-size:13px}
+figcaption small,.row small{display:block;font:400 .86rem/1.45 var(--sans);color:var(--mute);margin-top:2px}
+.phone figcaption{text-align:center}
+
+.panel{border:3px solid var(--ink);border-radius:3px;background:var(--glass);scroll-margin-top:8px;min-width:0}
+.pad{padding:14px 12px}
+h2,h3{margin:0;padding:9px 12px;border-bottom:3px solid var(--ink)}
+h2{font-size:19px;background:var(--tabon);color:var(--tabink)}
+h3{font-size:15px;background:var(--hl);border-top:3px solid var(--ink)}
+.flag{border-bottom:3px solid var(--ink);padding:9px 12px;background:var(--flag);max-width:none;font-size:.92rem}
+.flag.mid{border-top:3px solid var(--ink)}
+.flag.end{border-bottom:0}
+.gap{margin-top:14px}
+.rule{border-top:3px solid var(--ink)}
+
+/* How it connects: boxes on a wire, the label sits on the wire. */
+.chain{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column}
+.chain li{display:flex;flex-direction:column}
+.chain li+li::before{content:attr(data-by);align-self:flex-start;margin-left:22px;padding:7px 0 7px 10px;border-left:3px solid var(--ink);font-size:12.5px;color:var(--mute)}
+.chain span{border:3px solid var(--ink);border-radius:3px;background:var(--tab);padding:8px 12px}
+.chain .me span{background:var(--tabon);color:var(--tabink)}
+.chain small{display:block;font-size:12px;font-weight:400;opacity:.85}
+
+/* Lists: the file browser's rows. Name on the left, a value in brackets on the right. */
+.list{list-style:none;margin:0;padding:4px 0}
+.row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:9px 12px;text-decoration:none}
+.row .v{margin-left:auto;color:var(--mute);font-size:13px;text-align:right;overflow-wrap:anywhere}
+.row small,.row pre{flex:0 0 100%;min-width:0}
+.row small{padding-right:max(0px,100% - 68ch)}
+a.row:hover,a.row:focus-visible{background:var(--hl);outline-offset:-3px}
+.kv{display:grid;grid-template-columns:minmax(6.5em,auto) 1fr}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
+dl{margin:0;padding:4px 0}
+
+.steps{list-style:none;margin:0;padding:4px 0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:2px 12px;padding:9px 12px}
+.steps li::before{content:counter(s);grid-row:1/span 3;align-self:start;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:3px;background:var(--field)}
+.steps li>*{grid-column:2;min-width:0}
+.steps small{display:block;font:400 .92rem/1.5 var(--sans);color:var(--mute);max-width:68ch}
+
+.pair{display:grid;gap:14px}
+.shots{display:grid;grid-auto-flow:column;grid-auto-columns:72%;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:3px 3px 8px;margin:14px -3px 0}
+.shots figure{scroll-snap-align:start}
+.wide{display:none;margin-top:16px}
+
+/* Actions wear the controller's buttons, as the menu's bottom bar does. */
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--tab);border:2px solid var(--ink);border-radius:3px;padding:6px 11px 6px 7px;font-size:13.5px;text-decoration:none;color:var(--ink);min-height:38px}
+.btn:hover{background:var(--hl)}
+/* While another language is being fetched: nothing in English flashes by. */
+html.wait body{visibility:hidden}
+select.tool{font:inherit;font-size:12px;color:var(--ink);appearance:none;-webkit-appearance:none;text-align:center;cursor:pointer;max-width:9.5em}
+button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.install{margin:8px 0}.install small{margin-top:6px}
+.btn i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;text-shadow:none;border:2px solid rgba(0,0,0,.35)}
+.btn .a{background:#3d57c9}.btn .b{background:#2f7d34}.btn .c{background:var(--yellow);color:#231a00}
+.bar{border:3px solid var(--ink);border-radius:3px;background:var(--glass);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;position:sticky;bottom:max(8px,env(safe-area-inset-bottom));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+
+@media(min-width:700px){
+  body{font-size:16px}
+  .screen{gap:10px;padding:14px 16px}
+  .top svg{height:60px}.who b{font-size:20px}.who span{font-size:13px}
+  .tabs a{padding:10px 4px;font-size:16px}
+  .pad{padding:18px 16px}
+  h2,h3,.row,.steps li,.flag,.strip{padding-left:16px;padding-right:16px}
+  h2{font-size:22px}h3{font-size:16px}
+  .pic{padding:26px 24px 0}
+  .pair{grid-template-columns:1fr 1fr}
+  .wide{display:block;max-width:820px}
+  .kv{grid-template-columns:12em 1fr}
+  .kv dd{text-align:left}
+  .shots{grid-auto-columns:38%}
+  .chain{flex-direction:row;align-items:stretch}
+  .chain li{flex-direction:row;align-items:center;flex:0 1 auto}
+  .chain li:last-child{flex:1}
+  .chain li+li::before{align-self:center;margin:0 0 1.2em;padding:0 10px 2px;border-left:0;border-bottom:3px solid var(--ink);white-space:nowrap}
+  .chain span{align-self:stretch;display:flex;flex-direction:column;justify-content:center;flex:1}
+}
+@media(min-width:940px){
+  .hero{grid-template-columns:minmax(0,1fr) 282px;gap:10px}
+  .phone{width:100%;margin:0}
+  .shots{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);overflow:visible}
+  /* Wide screens: name, value, description side by side, like a table. */
+  .list .row{display:grid;grid-template-columns:12em 17em 1fr}
+  .list .row .v{margin:0;text-align:left}
+  .list .row small,.list .row pre{grid-column:3;padding-right:0;margin-top:0}
+  .list .row pre{margin-top:6px}
+  footer .list .row{grid-template-columns:17em 1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .osd img{animation:none}
+}
+
+/* What the small pages add to it. */
+.top img{height:48px;width:auto;flex:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.top a{text-decoration:none}
+.pad ul{font:400 1rem/1.55 var(--sans);margin:.7em 0 0;padding-left:1.2em;max-width:68ch}
+.pad li+li{margin-top:.45em}
+.pad .btn+.btn{margin-left:6px}
+.pad .btn+p{margin-top:.9em}
+.pad [hidden]+.btn{margin-left:0}
+.pad ul+p{margin-top:.7em}
+.label{display:block;font-size:12.5px;color:var(--mute)}
+.code{font:700 clamp(2rem,1.4rem + 3vw,2.9rem)/1.2 var(--mono);letter-spacing:.18em;max-width:none}
+.row .v a+a{margin-left:12px}
+/* An action inside a row's description: reads as a link. */
+.act{font:inherit;background:none;border:0;padding:0;margin-right:14px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--dir)}
+.act:hover{text-decoration-color:currentColor}
+.act:disabled{opacity:.6;cursor:default}
+.row small small{margin-top:4px}
+@media(min-width:700px){.top img{height:60px}}
