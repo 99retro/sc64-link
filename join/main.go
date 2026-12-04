@@ -26,6 +26,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -124,7 +125,7 @@ func run(code string) error {
 		go func() {
 			for range time.Tick(10 * time.Second) {
 				mu.Lock()
-				fmt.Printf("messages in 10 s: %d sent, %d received; console reads handed on %d, held %d, stamps %d, slack %v\n", sent, received, released, len(held), lateCount, lastSlack)
+				fmt.Printf("messages in 10 s: %d sent, %d received; console reads handed on %d, held %d, stamps %d, slack %v; the console's reads took <44 ms: %d, <60 ms: %d, more: %d\n", sent, received, released, len(held), lateCount, lastSlack, cadence[0], cadence[1], cadence[2])
 				mu.Unlock()
 				sent, received = 0, 0
 			}
@@ -340,21 +341,23 @@ func isMine(ip net.IP) bool {
 // jitters, a Starlink one by tens of milliseconds) and an emulator fed unevenly plays
 // unevenly: it runs while it has them and stops when it has not. The Link stamps the console's
 // reads with its clock (a datagram of its own kind, 0xC5), so the console's buttons are handed on here at the console's
-// pace, as much later than that clock as the slowest of the last few hundred arrivals.
+// pace, as much later than that clock as nearly all of the last few hundred arrivals.
 // Without stamps (an older Link) everything is handed on as it comes.
 var (
-	released  uint32   // the console's reads handed on: its buttons for reads below this
-	clocked   bool     // stamps are coming
-	held      [][]byte // the console's buttons, waiting for their time
-	start     = time.Now()
-	lates     [300]float64
-	lateCount int
-	lastDue   time.Duration
-	lastSlack time.Duration
+	released              uint32   // the console's reads handed on: its buttons for reads below this
+	clocked               bool     // stamps are coming
+	held                  [][]byte // the console's buttons, waiting for their time
+	start                 = time.Now()
+	lates                 [300]float64
+	lateCount             int
+	lastDue               time.Duration
+	lastSlack             time.Duration
+	lastReads, lastLinkMs uint32
+	cadence               [3]int // the console's reads by the time each took: under 44 ms, under 60, more
 )
 
 const (
-	leastSlack = 30 * time.Millisecond
+	leastSlack = 15 * time.Millisecond
 	mostSlack  = 250 * time.Millisecond
 )
 
@@ -395,11 +398,12 @@ func stamped(reads, linkMs uint32) {
 	lates[lateCount%len(lates)] = arrived - float64(linkMs) // the clocks' difference plus the way here
 	lateCount++
 	n := min(lateCount, len(lates))
-	least, most := lates[0], lates[0]
-	for _, l := range lates[:n] {
-		least, most = min(least, l), max(most, l)
-	}
-	slack := time.Duration((most-least)*float64(time.Millisecond)) + 10*time.Millisecond
+	sorted := append([]float64(nil), lates[:n]...)
+	sort.Float64s(sorted)
+	// As late as nearly all of them, not as the one that got stuck: that one makes a hitch
+	// once, and waiting for its like would make every button of the other player later.
+	least, most := sorted[0], sorted[n*95/100]
+	slack := time.Duration((most-least)*float64(time.Millisecond)) + 5*time.Millisecond
 	slack = max(leastSlack, min(mostSlack, slack))
 	lastSlack = slack
 	due := time.Duration((float64(linkMs)+least)*float64(time.Millisecond)) + slack
@@ -407,6 +411,18 @@ func stamped(reads, linkMs uint32) {
 		due = lastDue
 	}
 	lastDue = due
+	if clocked && reads > lastReads && reads-lastReads < 10 { // for -count: how evenly the console itself reads
+		each := float64(linkMs-lastLinkMs) / float64(reads-lastReads)
+		switch {
+		case each < 44:
+			cadence[0] += int(reads - lastReads)
+		case each < 60:
+			cadence[1] += int(reads - lastReads)
+		default:
+			cadence[2] += int(reads - lastReads)
+		}
+	}
+	lastReads, lastLinkMs = reads, linkMs
 	if !clocked { // from now on the console's buttons wait for their stamp
 		clocked = true
 		released = reads
