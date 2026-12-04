@@ -16,6 +16,8 @@
 //   'l' + text   a lobby message            'L'   the lobby connection closed
 //   't' + bytes  the game's TCP stream      'T'   that connection closed
 //   'u' + (length, datagram)...             the game's datagrams, as many as were at hand
+//   (to a player, the last of them can be 0xC5 + reads + Link's milliseconds, 32 bits each:
+//   the console's clock, see join/main.go; never its own message, a relay far away limits how many)
 //
 // The console sets the pace: its own pad is applied at once at home and told here read by
 // read (pad_locals); the other players' buttons are fixed a few reads ahead of the console
@@ -105,6 +107,7 @@ static volatile TaskHandle_t relay_runs;
 static Queue to_relay, from_relay;              // out: seat, kind, bytes; in: 1 for the relay's own words (text), then the message
 static uint8_t *relay_in, *relay_out, *relay_one, *batch[3];    // (PSRAM) datagrams wait in batch for the end of a turn
 static uint16_t batched[3];
+static uint32_t read_at;                        // millis() when the console was last seen past a read
 static uint32_t slowest[4];                     // ms, since the game started: a send to the relay, the relay's turn, the console's, the sockets'
 static void relay_send(uint8_t via, char kind, const void *data, size_t length);
 
@@ -441,7 +444,9 @@ static bool game_request(Game &g) {
             if (registered[p] && reg[p] != be32(h + 4)) answer[0] = 0;
             registered[p] = true;
             reg[p] = be32(h + 4);
-            plugin_of[p] = h[2] == 2 && p ? 1 : h[2];       // only player 1 may have a mempak
+            // No pak for anyone: the console's hook tells the game the played ports have none, and
+            // an emulator told otherwise (an Xbox pad brings a Rumble Pak) runs another game.
+            plugin_of[p] = 1;
             give(g, answer, 2);
             return used(8);
         }
@@ -815,7 +820,19 @@ static void relay_turn() {
             relay_player_left(number(String((const char *)relay_one + 1, n - 1), "player", 0));
         }
     }
+    static uint32_t stamped[3];
     for (uint8_t seat = 0; seat < 3; seat++) {
+        // The console's clock, behind the buttons it stamps: reads done, and when. A player far
+        // away hands the console's buttons to the emulator at this pace, not at the network's.
+        if (batched[seat] && running && reads != stamped[seat] && batched[seat] + 10 <= BATCH) {
+            stamped[seat] = reads;
+            uint8_t *s = batch[seat] + batched[seat];
+            s[0] = 9;
+            s[1] = 0xC5;
+            put32(s + 2, reads);
+            put32(s + 6, read_at);
+            batched[seat] += 10;
+        }
         if (batched[seat]) relay_send(seat + 1, 'u', batch[seat], batched[seat]);
         batched[seat] = 0;
     }
@@ -920,7 +937,7 @@ static void console_step() {
     // Playing. What the console's own pad held at the reads it has answered: a fact, for everyone.
     uint32_t now = reads, pad = 0;
     if (!pad_progress(now, pad)) return;
-    if (now != reads) since = millis();
+    if (now != reads) since = read_at = millis();
     reads = now;
     bool news = false;
     if (fixed[me] < reads) {

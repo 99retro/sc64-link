@@ -15,6 +15,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/binary"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -117,7 +118,9 @@ func run(code string) error {
 	if *count {
 		go func() {
 			for range time.Tick(10 * time.Second) {
-				fmt.Printf("messages in 10 s: %d sent, %d received\n", sent, received)
+				mu.Lock()
+				fmt.Printf("messages in 10 s: %d sent, %d received; console reads handed on %d, held %d, stamps %d, slack %v\n", sent, received, released, len(held), lateCount, lastSlack)
+				mu.Unlock()
 				sent, received = 0, 0
 			}
 		}()
@@ -174,8 +177,11 @@ func run(code string) error {
 			}
 		case 'u':
 			for len(body) > 0 && int(body[0]) < len(body) {
-				if from != nil {
-					udp.WriteToUDP(body[1:1+body[0]], from)
+				d := append([]byte(nil), body[1:1+body[0]]...)
+				if len(d) >= 9 && d[0] == 0xC5 { // the console's clock, not for the emulator
+					stamped(binary.BigEndian.Uint32(d[1:]), binary.BigEndian.Uint32(d[5:]))
+				} else {
+					hand(d)
 				}
 				body = body[1+body[0]:]
 			}
@@ -310,4 +316,89 @@ func isMine(ip net.IP) bool {
 		}
 	}
 	return false
+}
+
+// Playout. The console's buttons reach this machine unevenly (the Link's own connection
+// jitters, a Starlink one by tens of milliseconds) and an emulator fed unevenly plays
+// unevenly: it runs while it has them and stops when it has not. The Link stamps the console's
+// reads with its clock (a datagram of its own kind, 0xC5), so the console's buttons are handed on here at the console's
+// pace, as much later than that clock as the slowest of the last few hundred arrivals.
+// Without stamps (an older Link) everything is handed on as it comes.
+var (
+	released  uint32   // the console's reads handed on: its buttons for reads below this
+	clocked   bool     // stamps are coming
+	held      [][]byte // the console's buttons, waiting for their time
+	start     = time.Now()
+	lates     [300]float64
+	lateCount int
+	lastDue   time.Duration
+	lastSlack time.Duration
+)
+
+const (
+	leastSlack = 30 * time.Millisecond
+	mostSlack  = 250 * time.Millisecond
+)
+
+// With mu held: a datagram from the Link, now or when its time comes.
+func hand(d []byte) {
+	if clocked && len(d) >= 5 && (d[0] == 1 || d[0] == 3) && d[1]&3 == 0 { // the console's (player 1) buttons
+		held = append(held, d)
+		flush()
+		return
+	}
+	if from != nil {
+		udp.WriteToUDP(d, from)
+	}
+}
+
+// With mu held: what is due, in the order it came.
+func flush() {
+	kept := held[:0]
+	for _, d := range held {
+		last := uint32(0)
+		for i := 0; i < int(d[4]) && 5+i*9+4 <= len(d); i++ {
+			last = binary.BigEndian.Uint32(d[5+i*9:])
+		}
+		if last < released {
+			if from != nil {
+				udp.WriteToUDP(d, from)
+			}
+		} else {
+			kept = append(kept, d)
+		}
+	}
+	held = kept
+}
+
+// With mu held: the console had done this many reads at that moment of the Link's clock.
+func stamped(reads, linkMs uint32) {
+	arrived := float64(time.Since(start)) / float64(time.Millisecond)
+	lates[lateCount%len(lates)] = arrived - float64(linkMs) // the clocks' difference plus the way here
+	lateCount++
+	n := min(lateCount, len(lates))
+	least, most := lates[0], lates[0]
+	for _, l := range lates[:n] {
+		least, most = min(least, l), max(most, l)
+	}
+	slack := time.Duration((most-least)*float64(time.Millisecond)) + 10*time.Millisecond
+	slack = max(leastSlack, min(mostSlack, slack))
+	lastSlack = slack
+	due := time.Duration((float64(linkMs)+least)*float64(time.Millisecond)) + slack
+	if due < lastDue { // never back in time
+		due = lastDue
+	}
+	lastDue = due
+	if !clocked { // from now on the console's buttons wait for their stamp
+		clocked = true
+		released = reads
+	}
+	time.AfterFunc(due-time.Since(start), func() {
+		mu.Lock()
+		if reads > released {
+			released = reads
+			flush()
+		}
+		mu.Unlock()
+	})
 }
