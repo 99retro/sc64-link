@@ -26,6 +26,10 @@ Project page: <https://hudsonbrendon.github.io/sc64-link/>
   password on an on-screen keyboard; a network is only saved once the Link has joined it.
   "R: RetroAchievements" shows the account, turns achievements on or off, logs in or out
   with the same keyboard and lists the last game's achievements.
+- **Online play** (experimental): the real console as player 1 against players on emulators
+  that speak mupen64plus netplay (RMG). Pick a game in the web interface, "Play online",
+  and pass on the room code; the other player runs `sc64-link-join` with it. Tried with
+  Mario Kart 64 only: [docs/online-play.md](docs/online-play.md).
 - **RetroAchievements** (softcore): games started with the menu's agent
   (`ra_mirror_enabled=1` in `sd:/menu/config.ini`, a switch in the web interface) are
   identified by ROM hash and their achievements evaluated on the Link with rcheevos;

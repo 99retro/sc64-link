@@ -118,7 +118,7 @@
  "t117": "Expansion Pak",
  "t118": "[quello hardware non si può emulare]",
  "t119": "Multiplayer online",
- "t120": "[no]",
+ "t120": "[sperimentale, un gioco provato]",
  "t121": "Collegamenti e crediti",
  "t122": "Repository",
  "t123": "[hudsonbrendon/sc64-link]",
@@ -157,5 +157,6 @@
  "theme_light_aria": "Passa al tema chiaro",
  "meta_description": "SC64 Link è una scheda ESP32-S3 sulla porta USB di una SummerCart64. Mette la cartuccia flash del Nintendo 64 sul Wi-Fi: RetroAchievements su hardware reale, un'interfaccia web, copie dei salvataggi e un bridge di rete.",
  "by_slot": "slot cartuccia",
- "language": "Italiano"
+ "language": "Italiano",
+ "t142": "La console vera contro giocatori su emulatore, con un codice stanza. Provato solo con Mario Kart 64; l'altro giocatore avvia un piccolo programma, sc64-link-join."
 }

@@ -128,7 +128,8 @@ The Link reads the game from the SD card, opens a room and shows a six-character
 
     sc64-link-join ABC123
 
-(`join/`, a small Go program: `go build` in that folder.) It enters the room through the
+(A small program for Windows, macOS and Linux, attached to the Link's
+[releases](https://github.com/hudsonbrendon/sc64-link/releases); its source is `join/`.) It enters the room through the
 relay and is, on that computer, the netplay server the emulator talks to. In the emulator's
 netplay window, pick the server "SC64 Link ABC123" (or `ws://127.0.0.1:45000`), create a
 room with the same game and start it. On the console's own network no code is needed: the

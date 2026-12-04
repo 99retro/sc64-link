@@ -118,7 +118,7 @@
  "t117": "Expansion Pak",
  "t118": "[硬件无法模拟]",
  "t119": "在线多人游戏",
- "t120": "[不支持]",
+ "t120": "[实验性，试过一款游戏]",
  "t121": "链接与致谢",
  "t122": "仓库",
  "t123": "[hudsonbrendon/sc64-link]",
@@ -157,5 +157,6 @@
  "theme_light_aria": "切换到浅色主题",
  "meta_description": "SC64 Link是一块插在SummerCart64的USB端口上的ESP32-S3开发板。它让这款Nintendo 64烧录卡带连上Wi-Fi：真实硬件上的RetroAchievements、网页界面、存档副本和网络桥接。",
  "by_slot": "卡带插槽",
- "language": "简体中文"
+ "language": "简体中文",
+ "t142": "真实主机与模拟器玩家通过房间代码对战。只试过马力欧卡丁车64；对方需运行一个小程序 sc64-link-join。"
 }

@@ -47,7 +47,7 @@
 #include "ui.h"
 #include <Preferences.h>
 
-static const char *FW_VERSION = "0.11.0";
+static const char *FW_VERSION = "0.12.0";
 const char *const LINK_VERSION = FW_VERSION;
 // Where rooms for players on other networks are opened (relay/worker.js, which anyone can
 // run for themselves: the address is a parameter of /api/online).
