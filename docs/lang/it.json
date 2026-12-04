@@ -79,7 +79,7 @@
  "t078": "[via Wi-Fi]",
  "t079": "Il firmware del Link stesso si aggiorna via Wi-Fi.",
  "t080": "Una custodia da stampare",
- "t081": "Una custodia in due parti, 33 per 69 per 10,5 mm: il coperchio scorre dentro dal lato USB e scatta, con il logo SC64 Link in rilievo e un piccolo foro sopra la luce di stato. Quattro filamenti: la custodia in nero o in bianco, la S in verde, la C in blu, il 64 e LINK in rosso. Funziona anche in un solo colore. Niente viti, niente supporti, meno di un'ora di stampa. I file saranno pubblicati nel repository quando una stampa di prova avrà confermato l'incastro.",
+ "t081": "Una custodia in due parti, 33 per 69 per 10,5 mm: il coperchio scorre dentro dal lato USB e scatta, con il logo SC64 Link in rilievo e un piccolo foro sopra la luce di stato. Quattro filamenti: la custodia in nero o in bianco, la S in verde, la C in blu, il 64 e LINK in rosso. Funziona anche in un solo colore. Niente viti, niente supporti, meno di un'ora di stampa. I file sono nella <a href=\"https://github.com/hudsonbrendon/sc64-link/tree/main/case\">cartella case</a> del repository; l'incastro è stato verificato su un pezzo stampato.",
  "t082": "Costruirne uno",
  "t083": "Scheda",
  "t084": "Scheda di sviluppo ESP32-S3, N16R8, due prese USB-C (provato su una YD-ESP32-23)",

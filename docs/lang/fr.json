@@ -79,7 +79,7 @@
  "t078": "[par Wi-Fi]",
  "t079": "Le firmware du Link lui-même se met à jour par Wi-Fi.",
  "t080": "Un boîtier à imprimer",
- "t081": "Un boîtier en deux parties, 33 par 69 par 10,5 mm : le couvercle se glisse par le côté USB et se clipse, avec le logo SC64 Link en relief et un petit trou au-dessus du voyant d'état. Quatre filaments : le boîtier en noir ou en blanc, le S en vert, le C en bleu, le 64 et LINK en rouge. En une seule couleur, ça marche aussi. Pas de vis, pas de supports, moins d'une heure d'impression. Les fichiers seront publiés dans le dépôt quand une impression d'essai aura confirmé l'ajustement.",
+ "t081": "Un boîtier en deux parties, 33 par 69 par 10,5 mm : le couvercle se glisse par le côté USB et se clipse, avec le logo SC64 Link en relief et un petit trou au-dessus du voyant d'état. Quatre filaments : le boîtier en noir ou en blanc, le S en vert, le C en bleu, le 64 et LINK en rouge. En une seule couleur, ça marche aussi. Pas de vis, pas de supports, moins d'une heure d'impression. Les fichiers sont dans le <a href=\"https://github.com/hudsonbrendon/sc64-link/tree/main/case\">dossier case</a> du dépôt ; l'ajustement a été vérifié sur une pièce imprimée.",
  "t082": "En fabriquer un",
  "t083": "Carte",
  "t084": "Carte de développement ESP32-S3, N16R8, deux prises USB-C (testé sur une YD-ESP32-23)",

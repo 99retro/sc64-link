@@ -79,7 +79,7 @@
  "t078": "[über Wi-Fi]",
  "t079": "Die Firmware des Links selbst wird über Wi-Fi aktualisiert.",
  "t080": "Ein Gehäuse zum Drucken",
- "t081": "Ein zweiteiliges Gehäuse, 33 mal 69 mal 10,5 mm: Der Deckel wird vom USB-Ende her eingeschoben und rastet ein, darauf erhaben das Logo von SC64 Link und ein kleines Loch über dem Statuslicht. Vier Filamente: das Gehäuse in Schwarz oder Weiß, das S in Grün, das C in Blau, die 64 und LINK in Rot. Einfarbig geht es auch. Keine Schrauben, keine Stützen, unter einer Stunde Druckzeit. Die Dateien werden im Repository veröffentlicht, sobald ein Testdruck die Passform bestätigt.",
+ "t081": "Ein zweiteiliges Gehäuse, 33 mal 69 mal 10,5 mm: Der Deckel wird vom USB-Ende her eingeschoben und rastet ein, darauf erhaben das Logo von SC64 Link und ein kleines Loch über dem Statuslicht. Vier Filamente: das Gehäuse in Schwarz oder Weiß, das S in Grün, das C in Blau, die 64 und LINK in Rot. Einfarbig geht es auch. Keine Schrauben, keine Stützen, unter einer Stunde Druckzeit. Die Dateien liegen im <a href=\"https://github.com/hudsonbrendon/sc64-link/tree/main/case\">Ordner case</a> des Repositorys; die Passform wurde an einem Druck geprüft.",
  "t082": "Einen bauen",
  "t083": "Platine",
  "t084": "ESP32-S3-Entwicklerplatine, N16R8, zwei USB-C-Buchsen (getestet mit einer YD-ESP32-23)",

@@ -220,6 +220,8 @@ a real achievement.
   5 V on the cable; without it the ESP sees the cart but the cart never answers.
 - `USB` connector -> SummerCart64. `COM` connector -> any 5 V USB charger (or a computer,
   for the first flash and the serial log at 115200 baud).
+- A case to print, in black or white with the logo in three colours, or in one colour:
+  [`case/`](case/). Printed and fitted.
 
 ## Build and flash
 

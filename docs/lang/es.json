@@ -79,7 +79,7 @@
  "t078": "[por Wi-Fi]",
  "t079": "El firmware del propio Link se actualiza por Wi-Fi.",
  "t080": "Una carcasa para imprimir",
- "t081": "Una carcasa de dos piezas, de 33 por 69 por 10,5 mm: la tapa entra deslizándose desde el extremo del USB y encaja con un clic, con el logo de SC64 Link en relieve y un pequeño orificio sobre la luz de estado. Cuatro filamentos: la carcasa en negro o blanco, la S en verde, la C en azul, el 64 y LINK en rojo. En un solo color también funciona. Sin tornillos, sin soportes, menos de una hora de impresión. Los archivos se publicarán en el repositorio cuando una impresión de prueba confirme el ajuste.",
+ "t081": "Una carcasa de dos piezas, de 33 por 69 por 10,5 mm: la tapa entra deslizándose desde el extremo del USB y encaja con un clic, con el logo de SC64 Link en relieve y un pequeño orificio sobre la luz de estado. Cuatro filamentos: la carcasa en negro o blanco, la S en verde, la C en azul, el 64 y LINK en rojo. En un solo color también funciona. Sin tornillos, sin soportes, menos de una hora de impresión. Los archivos están en la <a href=\"https://github.com/hudsonbrendon/sc64-link/tree/main/case\">carpeta case</a> del repositorio; el ajuste se comprobó en una pieza impresa.",
  "t082": "Monta el tuyo",
  "t083": "Placa",
  "t084": "Placa de desarrollo ESP32-S3, N16R8, dos puertos USB-C (probado en una YD-ESP32-23)",

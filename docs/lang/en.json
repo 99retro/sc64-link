@@ -79,7 +79,7 @@
  "t078": "[over Wi-Fi]",
  "t079": "The Link's own firmware updates over Wi-Fi.",
  "t080": "A case to print",
- "t081": "A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files will be published in the repository once a test print confirms the fit.",
+ "t081": "A two-part case, 33 by 69 by 10.5 mm: the lid slides in from the USB end and clicks, with the SC64 Link logo raised on it and a small hole over the status light. Four filaments: the case in black or white, the S in green, the C in blue, the 64 and LINK in red. In one colour it also works. No screws, no supports, under an hour to print. The files are in the <a href=\"https://github.com/hudsonbrendon/sc64-link/tree/main/case\">case folder</a> of the repository; the fit was checked on a printed one.",
  "t082": "Build one",
  "t083": "Board",
  "t084": "ESP32-S3 dev board, N16R8, two USB-C sockets (tested on a YD-ESP32-23)",
