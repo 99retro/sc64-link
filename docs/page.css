@@ -1,0 +1,20 @@
+/* The small pages (join.html, account.html): the main page's colours, one column. */
+:root{color-scheme:dark light;--ink:#f6f6f1;--mute:#b9bfd0;--bg:#161a3a;--line:#f6f6f1;--link:#ffd84a;--box:rgba(10,12,22,.5)}
+@media(prefers-color-scheme:light){:root{--ink:#14162a;--mute:#454a63;--bg:#f3f1ea;--line:#14162a;--link:#383880;--box:rgba(255,255,255,.7)}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:70ch;margin:0 auto;padding:24px 16px 64px}
+h1,h2,.mono,button{font-family:"SF Mono","Fira Mono","Roboto Mono",Menlo,Consolas,monospace;line-height:1.25}
+h1{font-size:1.5rem;margin:8px 0 4px}
+h2{font-size:1.05rem;margin:32px 0 6px;padding-top:14px;border-top:3px solid var(--line)}
+small,.mute{color:var(--mute)}
+a{color:var(--link)}
+nav{font-size:.92rem;margin-bottom:8px}
+pre{background:var(--box);padding:10px 12px;overflow-x:auto;border:2px solid var(--line)}
+ul.rows{list-style:none;padding:0;margin:0}
+ul.rows>li{padding:10px 0;border-bottom:1px solid var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+ul.rows>li>b{flex:1 1 12ch;overflow-wrap:anywhere}
+ul.rows small{flex:1 1 100%}
+button{font-size:.95rem;font-weight:700;padding:9px 14px;background:var(--link);color:#14162a;border:2px solid var(--line);cursor:pointer}
+button.quiet,a.quiet{background:none;color:var(--link);border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+@media(prefers-color-scheme:light){button{color:#f6f6f1}button.quiet{color:var(--link)}}
+[hidden]{display:none!important}

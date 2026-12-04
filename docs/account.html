@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SC64 Link: my Link</title>
+<meta name="description" content="Your SC64 Link devices and the save copies in your own Google Drive.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+<script src="page.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body data-title="t213">
+<main>
+<nav><a href="./">SC64 Link</a></nav>
+<h1 data-i="t213">My Link</h1>
+<p data-i="t214">Sign in with the Google account your Link is connected to, and see your devices and the save copies kept in your own Drive.</p>
+<p><button id="in" data-i="t215">Sign in with Google</button> <button id="out" class="quiet" data-i="t216" hidden>Sign out</button></p>
+<p id="problem" class="mute" data-i="t228" hidden>Google did not answer. Try again.</p>
+
+<div id="mine" hidden>
+<h2 data-i="t217">Devices</h2>
+<ul class="rows" id="devices"></ul>
+<p id="no-devices" class="mute" data-i="t218" hidden>No Link here yet. To link one to this account: on the TV, open the Link's screen, press Start and scan the code. Or use the Saves tab of its web interface.</p>
+
+<h2 data-i="t223">Save copies</h2>
+<ul class="rows" id="saves"></ul>
+<p id="no-saves" class="mute" data-i="t224" hidden>No copies yet. They appear after you play a game that saves.</p>
+</div>
+
+<p class="mute" style="margin-top:40px"><small data-i="t227">This page talks to Google from your browser only; the project keeps nothing. <a href="privacy.html">Privacy</a></small></p>
+</main>
+<script>
+// The owner's Links and save copies, read from their own Google Drive.
+//
+// A Link that is connected to a Drive keeps there, in a folder "SC64 Link", a copy of each
+// game's save and one line about itself, link-<id>.json (firmware/src/drive.cpp). This page
+// signs in to the same Google application, with the same narrow permission (drive.file: the
+// files the application made), and lists them. The token lives in this page's memory only.
+var CLIENT="661603739433-glaaeih86d8sq66e000gsqrcc9c5ba70.apps.googleusercontent.com",
+    API="https://www.googleapis.com/drive/v3/files",token="",$=function(id){return document.getElementById(id)};
+
+function ask(url,as){
+  return fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){if(!r.ok)throw new Error(r.status);return r[as||"json"]()});
+}
+function make(tag,words,parent){var e=document.createElement(tag);if(words)e.textContent=words;if(parent)parent.appendChild(e);return e}
+function when(stamp){return new Date(stamp).toLocaleString(LANGUAGE,{dateStyle:"medium",timeStyle:"short"})}
+function save(blob,name){var a=make("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},10000)}
+function fail(){$("problem").hidden=false}
+
+function device(d,list){
+  var row=make("li",null,list);
+  make("b",String(d.name||"SC64 Link")+" "+String(d.id||"").slice(-4),row);
+  // The address is the Link's on its home network: a link only when it reads as one.
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(d.address)){var a=make("a",text("t222","Open"),row);a.href="http://"+d.address+"/"}
+  var about=[text("t219","firmware %s").replace("%s",String(d.version||"?"))];
+  if(d.seen)about.push(text("t220","last seen %s").replace("%s",String(d.seen)));
+  if(d.game&&d.game!=="N64FlashcartMenu")about.push(text("t221","last game: %s").replace("%s",String(d.game)));
+  make("small",about.join(" · "),row);
+}
+function copy(f,list){
+  var row=make("li",null,list);
+  make("b",f.name,row);
+  var get=make("button",text("t225","Download"),row);get.className="quiet";
+  get.onclick=function(){ask(API+"/"+f.id+"?alt=media","blob").then(function(b){save(b,f.name)}).catch(fail)};
+  var more=make("button",text("t226","Earlier versions"),row);more.className="quiet";
+  var note=make("small",when(f.modifiedTime),row);
+  more.onclick=function(){
+    more.disabled=true;
+    ask(API+"/"+f.id+"/revisions?fields=revisions(id,modifiedTime)").then(function(r){
+      var old=(r.revisions||[]).slice(0,-1).reverse();                 // (the last one is the copy itself)
+      if(!old.length){make("small",text("t229","No earlier versions."),row);return}
+      old.forEach(function(v){
+        var line=make("small",null,row),b=make("button",when(v.modifiedTime),line);b.className="quiet";
+        b.onclick=function(){ask(API+"/"+f.id+"/revisions/"+v.id+"?alt=media","blob").then(function(blob){save(blob,f.name)}).catch(fail)};
+      });
+    }).catch(function(){more.disabled=false;fail()});
+  };
+}
+function show(){
+  $("problem").hidden=true;
+  var q=encodeURIComponent("name='SC64 Link' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  ask(API+"?fields=files(id)&q="+q).then(function(found){
+    if(!found.files.length)return {files:[]};
+    var inside=found.files.map(function(f){return "'"+f.id+"' in parents"}).join(" or ");
+    return ask(API+"?pageSize=1000&orderBy=name&fields=files(id,name,modifiedTime)&q="+encodeURIComponent("("+inside+") and trashed=false"));
+  }).then(function(all){
+    var cards=all.files.filter(function(f){return /^link-[0-9a-f]+\.json$/.test(f.name)}),
+        copies=all.files.filter(function(f){return cards.indexOf(f)<0});
+    $("devices").textContent=$("saves").textContent="";
+    $("no-devices").hidden=cards.length>0;$("no-saves").hidden=copies.length>0;
+    copies.forEach(function(f){copy(f,$("saves"))});
+    $("mine").hidden=false;$("in").hidden=true;$("out").hidden=false;
+    return Promise.all(cards.map(function(f){return ask(API+"/"+f.id+"?alt=media").then(function(d){device(d,$("devices"))})}));
+  }).catch(fail);
+}
+texts.then(function(){
+  $("in").onclick=function(){
+    if(!window.google){fail();return}
+    google.accounts.oauth2.initTokenClient({client_id:CLIENT,scope:"https://www.googleapis.com/auth/drive.file",
+      callback:function(answer){if(answer.access_token){token=answer.access_token;show()}else fail()},error_callback:function(e){if(e.type!=="popup_closed")fail()}}).requestAccessToken();
+  };
+  $("out").onclick=function(){
+    if(window.google&&token)google.accounts.oauth2.revoke(token);
+    token="";$("mine").hidden=true;$("in").hidden=false;$("out").hidden=true;
+  };
+});
+</script>
+</body>
+</html>

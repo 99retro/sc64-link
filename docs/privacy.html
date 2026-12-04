@@ -30,10 +30,11 @@ nav{font-size:.92rem;margin-bottom:8px}
 <p>SC64 Link is an open-source device you build and run at home. It has no account of its own and its makers run no server that keeps your data. This page says what leaves your Link, and where it goes.</p>
 
 <h2>Google Drive</h2>
-<p>Only if you choose to connect it, in the Saves tab of the Link's web interface.</p>
+<p>Only if you choose to connect it, in the Saves tab of the Link's web interface or on the Link's screen on the TV.</p>
 <ul>
 <li><b>What it asks for.</b> One permission, the narrowest Google Drive has (<code>drive.file</code>): to create files and to see and change the files it created. The Link cannot see anything else in your Drive.</li>
-<li><b>What it does with it.</b> It creates a folder called "SC64 Link" in your Drive and keeps in it a copy of each game's save, replaced when the save changes. It reads the e-mail address of the account once, to show you which account is connected.</li>
+<li><b>What it does with it.</b> It creates a folder called "SC64 Link" in your Drive and keeps in it a copy of each game's save, replaced when the save changes. Beside them it keeps one small file about itself (its name, firmware version, address on your home network, the last game and when it was last on), so that you can see your devices. It reads the e-mail address of the account once, to show you which account is connected.</li>
+<li><b>The "My Link" page.</b> <a href="account.html">My Link</a> on this website signs you in to the same application with the same permission and lists those files: your devices and your save copies, to download. It runs in your browser and talks to Google directly; the key it is given is kept in the page's memory only and is gone when you close it or sign out.</li>
 <li><b>Where your data is kept.</b> The save copies are in your own Google Drive. The key that lets the Link reach them and the account's e-mail address are kept on your Link, in your home. Nothing is kept by the project.</li>
 <li><b>How it travels.</b> The saves go from your Link straight to Google. The sign-in passes through a relay run by the project, which adds the application's own credentials and hands the request on to Google; it keeps nothing. Like any website, the company that hosts the relay (Cloudflare) sees the address the request comes from.</li>
 <li><b>Sharing.</b> Your Google data is not shared with anyone, not sold, not used for advertising and not used to train anything.</li>
@@ -56,10 +57,11 @@ nav{font-size:.92rem;margin-bottom:8px}
 <h2 id="pt">Privacidade (português)</h2>
 <p class="mute">Última alteração em 4 de dezembro de 2026.</p>
 <p>O SC64 Link é um aparelho de código aberto que você monta e usa em casa. Ele não tem conta própria, e quem faz o projeto não mantém nenhum servidor que guarde os seus dados. Esta página diz o que sai do seu Link e para onde vai.</p>
-<p><b>Google Drive.</b> Só se você escolher conectar, na aba Saves da interface web do Link.</p>
+<p><b>Google Drive.</b> Só se você escolher conectar, na aba Saves da interface web do Link ou na tela do Link na TV.</p>
 <ul>
 <li><b>O que ele pede.</b> Uma permissão, a mais restrita do Google Drive (<code>drive.file</code>): criar arquivos e ver e alterar os arquivos que ele mesmo criou. O Link não enxerga mais nada do seu Drive.</li>
-<li><b>O que ele faz.</b> Cria uma pasta "SC64 Link" no seu Drive e guarda nela uma cópia do save de cada jogo, substituída quando o save muda. Lê o e-mail da conta uma vez, para mostrar qual conta está conectada.</li>
+<li><b>O que ele faz.</b> Cria uma pasta "SC64 Link" no seu Drive e guarda nela uma cópia do save de cada jogo, substituída quando o save muda. Junto delas guarda um arquivo pequeno sobre ele mesmo (nome, versão do firmware, endereço na sua rede de casa, o último jogo e quando esteve ligado pela última vez), para você ver seus dispositivos. Lê o e-mail da conta uma vez, para mostrar qual conta está conectada.</li>
+<li><b>A página "Meu Link".</b> <a href="account.html">Meu Link</a>, neste site, entra no mesmo aplicativo com a mesma permissão e lista esses arquivos: seus dispositivos e as cópias dos saves, para baixar. Ela roda no seu navegador e fala direto com o Google; a chave que recebe fica só na memória da página e some quando você fecha ou sai.</li>
 <li><b>Onde ficam os dados.</b> As cópias ficam no seu próprio Google Drive. A chave de acesso e o e-mail da conta ficam no seu Link, na sua casa. O projeto não guarda nada.</li>
 <li><b>Por onde passa.</b> Os saves vão do seu Link direto para o Google. O login passa por um relay do projeto, que acrescenta as credenciais do aplicativo e repassa o pedido ao Google, sem guardar nada. Como em qualquer site, a empresa que hospeda o relay (Cloudflare) vê o endereço de onde o pedido vem.</li>
 <li><b>Compartilhamento.</b> Seus dados do Google não são compartilhados com ninguém, nem vendidos, nem usados para publicidade ou para treinar qualquer coisa.</li>

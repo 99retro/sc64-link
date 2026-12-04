@@ -350,7 +350,9 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <li class="row"><b data-i="t056">Save copies</b><span class="v" data-i="t057">[current + previous]</span>
       <small data-i="t058">When a game's save changes, the Link keeps a copy in its own flash: the current one and the one before. Download them from the web interface.</small></li>
     <li class="row"><b data-i="t194">Saves in Google Drive</b><span class="v" data-i="t195">[optional]</span>
-      <small data-i="t196">Connect your Google account and the save copies also go to a folder in your own Drive, with its earlier versions kept. The Link only sees the files it puts there.</small></li>
+      <small data-i="t196">Connect your Google account, in the web interface or by scanning a code on the TV, and the save copies also go to a folder in your own Drive, with its earlier versions kept. The Link only sees the files it puts there.</small></li>
+    <li class="row"><b data-i="t230">My Link</b><span class="v" data-i="t231">[your account]</span>
+      <small data-i="t232">Link the Link to your Google account by scanning a code on the TV, then see your devices and save copies from anywhere at <a href="account.html">My Link</a>.</small></li>
     <li class="row"><b data-i="t059">Back to the menu</b><span class="v" data-i="t060">[no reset button needed]</span>
       <small data-i="t061">A button in the web interface takes the console out of the running game and back to the cartridge's menu, as its reset button would. Tried with Mario Kart 64 and Vigilante 8. <a href="https://github.com/99retro/sc64-link#leaving-a-game">How</a>.</small></li>
     <li class="row"><b data-i="t062">Menu updates</b><span class="v" data-i="t063">[SD card stays in]</span>
@@ -383,7 +385,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
     <li class="row"><b data-i="t146">Play at home</b><span class="v" data-i="t147">[same network]</span>
       <small data-i="t148">A friend on a computer on your network joins your game. No code, nothing to install.</small></li>
     <li class="row"><b data-i="t149">Play with someone far away</b><span class="v" data-i="t150">[room code]</span>
-      <small data-i="t151">Open a room, pass on its code, and your friend joins from wherever they are. Nothing to set up on the router.</small></li>
+      <small data-i="t151">Open a room and pass on its code, or let your friend scan the QR code on the TV. They join from wherever they are; nothing to set up on the router.</small></li>
     <li class="row"><b data-i="t152">The real console</b><span class="v" data-i="t153">[player 1]</span>
       <small data-i="t154">You play on the console, on the TV, with its own controller, and it answers at once. Your friend's controller comes over the network, so from far away it can answer a little late.</small></li>
     <li class="row"><b data-i="t155">Your save</b><span class="v" data-i="t156">[left as it is]</span>
@@ -402,7 +404,7 @@ button.btn{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
   </ul>
   <h3 class="ol" data-i="t168">With someone far away</h3>
   <ol class="steps">
-    <li><b data-i="t169">Open a room.</b><small data-i="t170">On the TV: the game's options, Play online, then A. Or in the Link's web interface: Games, the game, Play online. A room code appears; the first time with a game it takes about half a minute.</small></li>
+    <li><b data-i="t169">Open a room.</b><small data-i="t170">On the TV: the game's options, Play online, then A. Or in the Link's web interface: Games, the game, Play online. A room code appears, with a QR code that opens the invitation; the first time with a game it takes about half a minute.</small></li>
     <li><b data-i="t171">Pass the code on.</b><small data-i="t172">Your friend downloads <code>sc64-link-join</code> from the <a href="https://github.com/99retro/sc64-link/releases/latest">releases</a> and runs it with the code:</small>
       <pre><code>sc64-link-join ABC123</code></pre></li>
     <li><b data-i="t173">Join from the emulator.</b><small data-i="t174">In RMG's netplay window, your friend picks the server <code>SC64 Link ABC123</code>, creates a room with the same game and starts it.</small></li>
